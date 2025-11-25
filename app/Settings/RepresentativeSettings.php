@@ -6,9 +6,9 @@ use Spatie\LaravelSettings\Settings;
 
 class RepresentativeSettings extends Settings
 {
-    public string $representative_name;
-    public string $representative_email;
-    public string $representative_address;
+    public string $name;
+    public string $email;
+    public string $address;
 
     public static function group(): string
     {

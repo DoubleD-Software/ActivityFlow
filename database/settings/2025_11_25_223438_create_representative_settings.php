@@ -6,8 +6,8 @@ return new class extends SettingsMigration
 {
     public function up(): void
     {
-        $this->migrator->add('general.representative_name', 'John Doe');
-        $this->migrator->add('general.representative_email', 'representative@example.com');
-        $this->migrator->add('general.representative_address', 'Awesome Street 123');
+        $this->migrator->add('general.name', 'John Doe');
+        $this->migrator->add('general.email', 'representative@example.com');
+        $this->migrator->add('general.address', 'Awesome Street 123');
     }
 };

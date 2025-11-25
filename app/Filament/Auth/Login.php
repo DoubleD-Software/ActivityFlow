@@ -15,12 +15,12 @@ class Login extends BaseLogin
     {
         return $schema
             ->components([
-                $this->getEmailFormComponent(),
+                $this->getUsernameFormComponent(),
                 $this->getPasswordFormComponent(),
             ]);
     }
 
-    protected function getEmailFormComponent(): Component
+    protected function getUsernameFormComponent(): Component
     {
         return TextInput::make('username')->required();
     }

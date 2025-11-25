@@ -24,7 +24,7 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'password' => static::$password ??= Hash::make('password'),
+            'password' => static::$password ??= Hash::make('p'),
         ];
     }
 }

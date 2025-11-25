@@ -2,9 +2,9 @@
 
 namespace App\Enums;
 
-enum PhaseEnum
+enum PhaseEnum: string
 {
-    case Phase1;
-    case Phase2;
-    case Idle;
+    case Phase1 = 'Phase1';
+    case Phase2 = 'Phase2';
+    case Idle = 'Idle';
 }

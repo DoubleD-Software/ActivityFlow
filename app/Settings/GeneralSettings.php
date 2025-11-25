@@ -4,17 +4,19 @@ namespace App\Settings;
 
 use App\Enums\LocaleEnum;
 use App\Enums\PhaseEnum;
-use DateTime;
+use Carbon\Carbon;
+use DateTimeInterface;
 use Spatie\LaravelSettings\Settings;
+use Spatie\LaravelSettings\SettingsCasts\DateTimeInterfaceCast;
 
 class GeneralSettings extends Settings
 {
     public string $event_name;
     public string $general_terms;
-    public LocaleEnum $locale = LocaleEnum::en;
+    public LocaleEnum $locale = LocaleEnum::EN;
     public PhaseEnum $phase = PhaseEnum::Idle;
-    public DateTime $phase_1_end;
-    public DateTime $phase_2_end;
+    public Carbon $phase_1_end;
+    public Carbon $phase_2_end;
     public string $phase_1_generator;
     public string $phase_2_generator;
 

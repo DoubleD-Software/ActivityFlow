@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Enums\LocaleEnum;
+use App\Enums\PhaseEnum;
+use App\Settings\GeneralSettings;
+use BackedEnum;
+use Carbon\Carbon;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Pages\SettingsPage;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+
+class General extends SettingsPage
+{
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
+
+    protected static string $settings = GeneralSettings::class;
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                TextInput::make('event_name')
+                    ->required(),
+                Textarea::make('general_terms')
+                    ->autosize()
+                    ->required(),
+                Select::make('locale')
+                    ->options(LocaleEnum::class)
+                    ->required(),
+                Select::make('phase')
+                    ->options(PhaseEnum::class)
+                    ->required(),
+                $this->properDatePicker('phase_1_end'),
+                $this->properDatePicker('phase_2_end'),
+                Textarea::make('phase_1_generator')
+                    ->autosize()
+                    ->required(),
+                Textarea::make('phase_2_generator')
+                    ->autosize()
+                    ->required(),
+            ]);
+    }
+
+    protected function properDatePicker(string $name): DatePicker
+    {
+        return DatePicker::make($name)
+            ->required()
+            ->native(false)
+            ->displayFormat('d.m.Y')
+            ->dehydrateStateUsing(
+                fn ($state) => $state ? Carbon::parse($state) : null
+            );
+    }
+}

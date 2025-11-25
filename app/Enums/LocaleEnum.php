@@ -2,8 +2,8 @@
 
 namespace App\Enums;
 
-enum LocaleEnum
+enum LocaleEnum: string
 {
-    case en;
-    case de;
+    case EN = 'EN';
+    case DE = 'DE';
 }

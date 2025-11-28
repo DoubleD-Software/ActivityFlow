@@ -17,4 +17,9 @@ class Activity extends Model
     {
         return $this->hasMany(Voter::class);
     }
+
+    public function fields()
+    {
+        return $this->hasMany(ActivityField::class);
+    }
 }

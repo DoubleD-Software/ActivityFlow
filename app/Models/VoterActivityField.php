@@ -10,7 +10,6 @@ class VoterActivityField extends Model
         'voter_id',
         'activity_field_id',
         'value',
-        'price_modifier',
     ];
 
     public function field()

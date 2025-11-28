@@ -16,7 +16,6 @@ return new class extends Migration
             $table->foreignId('voter_id')->constrained('voters')->onDelete('cascade');
             $table->foreignId('activity_field_id')->constrained('activity_fields')->onDelete('cascade');
             $table->text('value')->nullable();
-            $table->decimal('price_modifier', 10)->nullable();
             $table->timestamps();
         });
     }

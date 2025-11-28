@@ -14,6 +14,7 @@ use Intervention\Validation\Rules\Iban;
 class Bank extends SettingsPage
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
+    protected static string|null|\UnitEnum $navigationGroup = 'Settings';
 
     protected static string $settings = BankSettings::class;
 

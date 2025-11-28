@@ -12,4 +12,9 @@ class Activity extends Model
         'terms',
         'base_price',
     ];
+
+    public function voters()
+    {
+        return $this->hasMany(Voter::class);
+    }
 }

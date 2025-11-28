@@ -12,6 +12,7 @@ use Filament\Support\Icons\Heroicon;
 class Representative extends SettingsPage
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUser;
+    protected static string|null|\UnitEnum $navigationGroup = 'Settings';
 
     protected static string $settings = RepresentativeSettings::class;
 

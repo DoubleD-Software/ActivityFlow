@@ -5,9 +5,7 @@ namespace App\Settings;
 use App\Enums\LocaleEnum;
 use App\Enums\PhaseEnum;
 use Carbon\Carbon;
-use DateTimeInterface;
 use Spatie\LaravelSettings\Settings;
-use Spatie\LaravelSettings\SettingsCasts\DateTimeInterfaceCast;
 
 class GeneralSettings extends Settings
 {

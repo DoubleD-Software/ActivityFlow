@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Settings\GeneralSettings;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\DB;
+
+class DataManagement extends Page
+{
+    protected static string|null|\BackedEnum $navigationIcon = Heroicon::OutlinedCog6Tooth;
+    protected string $view = 'filament.pages.data-management';
+
+    public function checkCodes(array $codes): array
+    {
+        $duplicates = DB::table('voters')
+            ->whereIn('code', $codes)
+            ->pluck('code')
+            ->toArray();
+
+        if (!empty($duplicates)) {
+            return [
+                'status' => 'error',
+                'duplicates' => $duplicates,
+            ];
+        }
+
+        $rows = collect($codes)->map(fn ($code) => [
+            'code' => $code,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ])->toArray();
+
+        DB::table('voters')->insert($rows);
+
+        return [
+            'status' => 'ok',
+        ];
+    }
+
+    public function deleteAllCodes(): void
+    {
+        DB::table('voters')->truncate();
+
+        Notification::make()
+            ->title('All codes deleted')
+            ->success()
+            ->send();
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('deleteAllCodes')
+                ->label('Delete all codes')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->modalHeading('Delete all codes?')
+                ->modalDescription('This will permanently delete all stored voter codes. This cannot be undone.')
+                ->modalSubmitActionLabel('Yes, delete everything')
+                ->action(function (): void {
+                    DB::table('voters')->truncate();
+
+                    Notification::make()
+                        ->title('All codes deleted')
+                        ->success()
+                        ->send();
+                }),
+        ];
+    }
+
+    public function verifyCodes(array $codes): array
+    {
+        $serverCodes = DB::table('voters')->pluck('code')->toArray();
+
+        $client = collect($codes)->unique()->values();
+        $server = collect($serverCodes)->unique()->values();
+
+        $missingOnServer = $client->diff($server)->values()->all();
+        $extraOnServer = $server->diff($client)->values()->all();
+
+        if (empty($missingOnServer) && empty($extraOnServer)) {
+            return [
+                'status' => 'ok',
+            ];
+        }
+
+        return [
+            'status' => 'mismatch',
+            'missingOnServer' => $missingOnServer,
+            'extraOnServer' => $extraOnServer,
+        ];
+    }
+
+
+    public function getPhase1Template(): string
+    {
+        /** @var GeneralSettings $settings */
+        $settings = app(GeneralSettings::class);
+        return $settings->phase_1_generator ?? '';
+    }
+}

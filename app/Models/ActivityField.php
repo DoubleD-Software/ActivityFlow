@@ -11,7 +11,7 @@ class ActivityField extends Model
         'label',
         'type',
         'options',
-        'is_required',
+        'required',
     ];
 
     protected $casts = [

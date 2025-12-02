@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class VoterActivityField extends Model
 {
     protected $fillable = [
-        'voter_id',
+        'priority_id',
         'activity_field_id',
         'value',
     ];
@@ -17,8 +17,8 @@ class VoterActivityField extends Model
         return $this->belongsTo(ActivityField::class, 'activity_field_id');
     }
 
-    public function voter()
+    public function priority()
     {
-        return $this->belongsTo(Voter::class);
+        return $this->belongsTo(VoterPriority::class);
     }
 }

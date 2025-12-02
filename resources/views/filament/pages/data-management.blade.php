@@ -52,7 +52,7 @@
                 </button>
             </div>
             <div class="mt-2 space-y-2" x-show="validityStatus">
-                <p class="font-semibold" x-text="validityStatus"></p>
+                <p class="text-success-600" x-text="validityStatus"></p>
                 <template x-if="missingOnServer.length">
                     <div>
                         <p class="font-semibold text-warning-600">Codes present locally but missing on server:</p>

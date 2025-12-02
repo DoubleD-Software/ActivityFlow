@@ -1,0 +1,91 @@
+<?php
+
+use App\Models\Activity;
+use function Livewire\Volt\{state};
+
+state(['activities' => Activity::all(), 'priorities' => [], 'priority_amount' => 1]);
+
+$clearAnswerError = fn (int $priority) => $this->resetErrorBag("priorities.$priority");
+
+$save = function () {
+    $this->resetErrorBag();
+    $indices = range(0, $this->priority_amount);
+    foreach ($indices as $index) {
+        if (!isset($this->priorities[$index]) || $this->priorities[$index] === null || $this->priorities[$index] === '') {
+            $this->addError("priorities.$index", 'Bitte wähle eine Aktivität.');
+        }
+    }
+    if ($this->getErrorBag()->isNotEmpty()) {
+        return;
+    }
+    $valueToIndices = [];
+    foreach ($indices as $index) {
+        $value = $this->priorities[$index];
+        $valueToIndices[$value][] = $index;
+    }
+    $hasDuplicates = false;
+    foreach ($valueToIndices as $dupIndices) {
+        if (count($dupIndices) > 1) {
+            $hasDuplicates = true;
+            foreach ($dupIndices as $idx) {
+                $this->addError(
+                    "priorities.$idx",
+                    'Jede Priorität muss unterschiedlich sein.'
+                );
+            }
+        }
+    }
+    if ($hasDuplicates) {
+        return;
+    }
+    $selectedIds = array_map(
+        fn($index) => $this->priorities[$index],
+        $indices
+    );
+    session()->put('priorities', $selectedIds);
+    $hasAnyFields = Activity::whereIn('id', $selectedIds)
+        ->whereHas('fields')
+        ->exists();
+    if ($hasAnyFields) {
+        return redirect()->route('flow.fields');
+    }
+    return redirect()->route('flow.terms');
+};
+
+?>
+
+<div>
+    <p class="text-xl font-bold mb-3">Aktivitäten</p>
+    <div class="flex flex-col gap-3">
+        @foreach($activities as $activity)
+            <x-card shadow>
+                <div class="flex flex-row justify-between text-lg font-semibold">
+                    <p>{{ $activity->name }}</p>
+                    <p>
+                        ≈ {{ number_format($activity->base_price) }}€
+                    </p>
+                </div>
+                <x-menu-separator/>
+                <p>{{ $activity->description }}</p>
+            </x-card>
+        @endforeach
+    </div>
+    <x-menu-separator/>
+    <p class="text-xl font-bold mb-4">Prioritäten</p>
+    <x-form wire:submit="save">
+        @foreach(range(0, $this->priority_amount) as $i)
+            <x-select
+                :options="$activities"
+                placeholder="Wähle eine Aktivität"
+                label="Priorität {{ $i + 1 }}"
+                option-value="id"
+                option-label="name"
+                wire:model="priorities.{{ $i }}"
+                wire:change="clearAnswerError({{ $i }})"
+            />
+        @endforeach
+        <x-slot:actions>
+            <x-button icon="o-arrow-right" label="Weiter" class="btn-primary" type="submit" spinner="save"/>
+        </x-slot:actions>
+    </x-form>
+</div>

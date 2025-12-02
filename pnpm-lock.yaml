@@ -36,6 +36,9 @@ importers:
       concurrently:
         specifier: ^9.0.1
         version: 9.2.1
+      daisyui:
+        specifier: ^5.5.5
+        version: 5.5.5
       laravel-vite-plugin:
         specifier: ^2.0.0
         version: 2.0.1(vite@7.2.4(jiti@2.6.1)(lightningcss@1.30.2))
@@ -511,6 +514,9 @@ packages:
     resolution: {integrity: sha512-ROmzCKrTnOwybPcJApAA6WBWij23HVfGVNKqqrZpuyZOHqK2CwHSvpGuyt/UNNvaIjEd8X5IFGp4Mh+Ie1IHJQ==}
     engines: {node: '>=0.8'}
     hasBin: true
+
+  daisyui@5.5.5:
+    resolution: {integrity: sha512-ekvI93ZkWIJoCOtDl0D2QMxnWvTejk9V5nWBqRv+7t0xjiBXqAK5U6o6JE2RPvlIC3EqwNyUoIZSdHX9MZK3nw==}
 
   decamelize@1.2.0:
     resolution: {integrity: sha512-z2S+W9X73hAUUki+N+9Za2lBlun89zigOyGrsax+KUQ6wKW4ZoWpEYBkGhQjwAjjDCkWxhY0VKEhk8wzY7F5cA==}
@@ -1277,6 +1283,8 @@ snapshots:
       yargs: 17.7.2
 
   crc-32@1.2.2: {}
+
+  daisyui@5.5.5: {}
 
   decamelize@1.2.0: {}
 

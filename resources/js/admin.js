@@ -284,6 +284,7 @@ window.excelUpload = function ($wire) {
             }
 
             const template = await $wire.getPhase1Template();
+            const qrPath = await $wire.getQRPath();
 
             if (!template) {
                 alert('Phase 1 template not configured on server.');
@@ -317,7 +318,7 @@ window.excelUpload = function ($wire) {
 
                 for (const person of people) {
                     const code = person.code ?? '';
-                    const svg = await QRCode.toString(code, { type: 'svg', errorCorrectionLevel: 'M' });
+                    const svg = await QRCode.toString(qrPath + code, { type: 'svg', errorCorrectionLevel: 'M' });
 
                     const typstSource = template
                         .replace(/{{\s*qr\s*}}/g, "bytes(\"" + svg.toString().replace(/"/g, '\\"')

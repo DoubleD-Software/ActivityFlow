@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('voter_activity_fields', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('voter_id')->constrained('voters')->onDelete('cascade');
+            $table->foreignId('priority_id')->constrained('voter_priorities')->onDelete('cascade');
             $table->foreignId('activity_field_id')->constrained('activity_fields')->onDelete('cascade');
             $table->text('value')->nullable();
             $table->timestamps();

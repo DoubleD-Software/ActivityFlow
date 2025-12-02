@@ -18,4 +18,9 @@ class Voter extends Model
     {
         return $this->belongsTo(Activity::class);
     }
+
+    public function priorities()
+    {
+        return $this->hasMany(VoterPriority::class);
+    }
 }

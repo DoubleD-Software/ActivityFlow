@@ -102,4 +102,9 @@ class DataManagement extends Page
         $settings = app(GeneralSettings::class);
         return $settings->phase_1_generator ?? '';
     }
+
+    public function getQRPath(): string
+    {
+        return config('app.url') . '/?code=';
+    }
 }

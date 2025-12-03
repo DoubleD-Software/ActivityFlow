@@ -100,7 +100,7 @@ $back = function () {
                         {{ $loop->iteration }}. {{ $activity->name }}
                     </p>
                     <p class="text-lg font-semibold">
-                        ≈ {{ number_format($currentPrice) }}€
+                        ≈ {{ number_format($currentPrice) }} €
                     </p>
                 </div>
                 @if($activity->fields->isEmpty())
@@ -123,7 +123,7 @@ $back = function () {
                                         $labelWithPrice = $label;
                                         if ($modifier != 0) {
                                             $sign = $modifier > 0 ? '+' : '';
-                                            $labelWithPrice .= ' (' . $sign . number_format($modifier) . '€)';
+                                            $labelWithPrice .= ' (' . $sign . number_format($modifier) . ' €)';
                                         }
                                         $parsedOptions[] = [
                                             'id' => $i / 2, // option index

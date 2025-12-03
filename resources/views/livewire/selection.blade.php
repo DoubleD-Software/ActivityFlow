@@ -67,7 +67,7 @@ mount(function () {
                 <div class="flex flex-row justify-between text-lg font-semibold">
                     <p>{{ $activity->name }}</p>
                     <p>
-                        ≈ {{ number_format($activity->base_price) }}€
+                        ≈ {{ number_format($activity->base_price) }} €
                     </p>
                 </div>
                 @if($activity->description)

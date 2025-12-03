@@ -57,7 +57,7 @@ mount(function () {
                 <x-card shadow>
                     <div class="flex flex-row justify-between text-lg font-semibold">
                         <p>{{ $loop->iteration }}. {{ $priority->activity->name }}</p>
-                        <p>≈ {{ number_format($priority->calculatePrice()) }}€</p>
+                        <p>≈ {{ number_format($priority->calculatePrice()) }} €</p>
                     </div>
                     <x-menu-separator/>
                     <p>{{ $priority->activity->description }}</p>

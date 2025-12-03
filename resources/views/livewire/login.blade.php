@@ -2,11 +2,14 @@
 
 use App\Enums\PhaseEnum;
 use App\Settings\GeneralSettings;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use App\Models\Voter;
 use function Livewire\Volt\mount;
 use function Livewire\Volt\rules;
 use function Livewire\Volt\state;
+
+const GLOBAL_LOGIN_LIMITER = 'login-global';
 
 rules(['code' => 'required|size:6|string'])
     ->messages([
@@ -14,8 +17,7 @@ rules(['code' => 'required|size:6|string'])
     ]);
 state(['code' => '']);
 
-function redirectFlow()
-{
+$redirectFlow = function () {
     if (app(GeneralSettings::class)->phase !== PhaseEnum::Phase1) {
         return redirect()->route('view');
     }
@@ -25,34 +27,48 @@ function redirectFlow()
         return redirect()->route('view');
     }
     return redirect()->route('flow.selection');
-}
+};
 
-mount(function () {
+mount(function () use ($redirectFlow) {
     if (request()->filled('code')) {
+        if (RateLimiter::tooManyAttempts(GLOBAL_LOGIN_LIMITER, 10)) {
+            $this->resetErrorBag();
+            $this->addError('code', 'Zu viele Anmeldeversuche. Bitte versuche es später erneut.');
+            return null;
+        }
+        RateLimiter::hit(GLOBAL_LOGIN_LIMITER);
         $code = Str::upper(request('code'));
         $voter = Voter::where('code', $code)->first();
         if (!$voter) {
             session()->flush();
-            return redirect()->route('login');
+            $this->addError('code', 'Ungültiger Code.');
+            return null;
         }
         session(['code' => $voter->code]);
-        return redirectFlow();
+        return $redirectFlow();
     }
     if (session()->has('code')) {
-        return redirectFlow();
+        return $redirectFlow();
     }
 });
 
-$login = function () {
+$login = function () use ($redirectFlow) {
+    if (RateLimiter::tooManyAttempts(GLOBAL_LOGIN_LIMITER, 10)) {
+        $seconds = RateLimiter::availableIn(GLOBAL_LOGIN_LIMITER);
+        $this->resetErrorBag();
+        $this->addError('code', "Zu viele Anmeldeversuche. Bitte versuche es in $seconds Sekunden erneut.");
+        return null;
+    }
+    RateLimiter::hit(GLOBAL_LOGIN_LIMITER);
     $this->code = Str::upper($this->code);
     $this->validate();
     $voter = Voter::where('code', $this->code)->first();
     if (!$voter) {
         $this->addError('code', 'Ungültiger Code.');
-        return;
+        return null;
     }
     session(['code' => $voter->code]);
-    return redirectFlow();
+    return $redirectFlow();
 };
 ?>
 
@@ -64,3 +80,13 @@ $login = function () {
                   spinner="login"/>
     </x-form>
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('code')) {
+            url.searchParams.delete('code');
+            window.history.replaceState({}, document.title, url.toString());
+        }
+    });
+</script>

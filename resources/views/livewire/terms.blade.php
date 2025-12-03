@@ -7,32 +7,36 @@ use App\Models\VoterActivityField;
 use App\Models\VoterPriority;
 use App\Settings\GeneralSettings;
 use Illuminate\Support\Facades\DB;
-use function Livewire\Volt\{state};
+use function Livewire\Volt\{mount, state};
 
 $priorityIds = session('priorities', []);
+$answers = session('activity_answers', []);
+$activities = Activity::whereIn('id', $priorityIds)
+    ->with('fields')
+    ->get()
+    ->sortBy(fn($activity) => array_search($activity->id, $priorityIds))
+    ->values();
+$answerCount = $activities->filter(fn($a) => $a->fields->isNotEmpty())->count();
 
 state([
     'generalTerms' => app(GeneralSettings::class)->general_terms,
-    'activities' => Activity::whereIn('id', $priorityIds)
-        ->get()
-        ->sortBy(fn($activity) => array_search($activity->id, $priorityIds))
-        ->values(),
+    'activities' => $activities,
     'accepted_terms' => false,
 ]);
 
-$save = function () {
+$save = function () use ($answerCount, $answers, $priorityIds) {
     $this->resetErrorBag();
 
     if (!$this->accepted_terms) {
         $this->addError('accepted_terms', 'Bitte akzeptiere die Bedingungen.');
-        return;
+        return null;
     }
 
-    $priorityIds = session('priorities', []);
-    $answers = session('activity_answers', []);
-
-    if (empty($priorityIds)) {
+    if (count($priorityIds) < 2) {
         return redirect()->route('flow.selection');
+    }
+    if ($answerCount != count($answers)) {
+        return redirect()->route('flow.fields');
     }
 
     $voter = Voter::where('code', session('code'))->first();
@@ -85,6 +89,24 @@ $save = function () {
     return redirect()->route('view');
 };
 
+mount(function () use ($answers, $answerCount, $priorityIds) {
+    if (count($priorityIds) < 2) {
+        return redirect()->route('flow.selection');
+    }
+    if ($answerCount != count($answers)) {
+        return redirect()->route('flow.fields');
+    }
+    return null;
+});
+
+$back = function () use ($answerCount) {
+    if ($answerCount > 0) {
+        return redirect()->route('flow.fields');
+    } else {
+        return redirect()->route('flow.selection');
+    }
+};
+
 ?>
 
 <div>
@@ -119,13 +141,8 @@ $save = function () {
             <p class="text-sm mt-1">Sie haben diese durchgelesen, verstanden und Ihrem Kind erklärt.</p>
         </div>
         <x-slot:actions>
-            <x-button
-                icon="o-rocket-launch"
-                label="Verbindlich wählen"
-                class="btn-primary"
-                type="submit"
-                spinner="save"
-            />
+            <x-button icon="o-arrow-left" label="Zurück" wire:click="back" />
+            <x-button icon="o-rocket-launch" label="Verbindlich wählen" class="btn-primary" type="submit" spinner="save" />
         </x-slot:actions>
     </x-form>
 </div>

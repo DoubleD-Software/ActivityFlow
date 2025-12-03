@@ -2,14 +2,13 @@
 
 use App\Enums\ActivityFieldType;
 use App\Models\Activity;
-use function Livewire\Volt\{state};
+use function Livewire\Volt\{mount, state};
 
 $priorityIds = session('priorities', []);
-
 $activities = Activity::with('fields')
     ->whereIn('id', $priorityIds)
     ->get()
-    ->sortBy(fn ($activity) => array_search($activity->id, $priorityIds))
+    ->sortBy(fn($activity) => array_search($activity->id, $priorityIds))
     ->values();
 
 state([
@@ -19,7 +18,18 @@ state([
     'answers' => [],
 ]);
 
-$clearAnswerError = fn (int $activityId, int $fieldId) => $this->resetErrorBag("answers.$activityId.$fieldId");
+mount(function () use ($priorityIds, $activities) {
+    if (count($priorityIds) < 2) {
+        return redirect()->route('flow.selection');
+    }
+    if ($activities->every(fn ($activity) => $activity->fields->isEmpty())) {
+        return redirect()->route('flow.terms');
+    }
+    session()->remove('activity_answers');
+    return;
+});
+
+$clearAnswerError = fn(int $activityId, int $fieldId) => $this->resetErrorBag("answers.$activityId.$fieldId");
 
 $save = function () {
     $this->resetErrorBag();
@@ -54,6 +64,10 @@ $save = function () {
     }
     session()->put('activity_answers', $this->answers);
     return redirect()->route('flow.terms');
+};
+
+$back = function () {
+    return redirect()->route('flow.selection');
 };
 
 ?>
@@ -139,7 +153,8 @@ $save = function () {
                 @endif
             </x-card>
         @endforeach
-        <x-slot:actions>
+        <x-slot:actions class="justify-between">
+            <x-button icon="o-arrow-left" label="Zurück" wire:click="back" />
             <x-button icon="o-arrow-right" label="Weiter" class="btn-primary" type="submit" spinner="save"/>
         </x-slot:actions>
     </x-form>

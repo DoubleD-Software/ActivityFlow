@@ -22,6 +22,9 @@ mount(function () {
         return redirect()->route('login');
     }
     if (!$voter->priorities()->exists() && app(GeneralSettings::class)->phase != PhaseEnum::Idle) {
+        if (app(GeneralSettings::class)->phase == PhaseEnum::Phase1) {
+            return redirect()->route('flow.selection');
+        }
         return redirect()->route('login');
     }
     $this->voter = $voter;
@@ -48,7 +51,7 @@ mount(function () {
             </p>
         </x-card>
         <x-menu-separator/>
-        <p class="text-xl font-bold mb-3">Deine Aktivitäten</p>
+        <p class="text-xl font-bold mb-3">Gewählte Aktivitäten</p>
         <div class="flex flex-col gap-3">
             @foreach($voter->priorities as $priority)
                 <x-card shadow>

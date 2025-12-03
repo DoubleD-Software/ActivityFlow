@@ -1,11 +1,11 @@
 <?php
 
 use App\Models\Activity;
-use function Livewire\Volt\{state};
+use function Livewire\Volt\{mount, state};
 
 state(['activities' => Activity::all(), 'priorities' => [], 'priority_amount' => 1]);
 
-$clearAnswerError = fn (int $priority) => $this->resetErrorBag("priorities.$priority");
+$clearAnswerError = fn(int $priority) => $this->resetErrorBag("priorities.$priority");
 
 $save = function () {
     $this->resetErrorBag();
@@ -51,6 +51,11 @@ $save = function () {
     }
     return redirect()->route('flow.terms');
 };
+
+mount(function () {
+    session()->remove('priorities');
+    session()->remove('activity_answers');
+});
 
 ?>
 

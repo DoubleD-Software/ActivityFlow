@@ -27,6 +27,10 @@ class ActivitiesTable
                 TextColumn::make('base_price')
                     ->money()
                     ->sortable(),
+                TextColumn::make('max_voters')
+                    ->sortable(),
+                TextColumn::make('info_file')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

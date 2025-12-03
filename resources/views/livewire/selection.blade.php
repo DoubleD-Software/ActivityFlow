@@ -70,8 +70,18 @@ mount(function () {
                         ≈ {{ number_format($activity->base_price) }}€
                     </p>
                 </div>
-                <x-menu-separator/>
-                <p>{{ $activity->description }}</p>
+                @if($activity->description)
+                    <x-menu-separator/>
+                    <p>{{ $activity->description }}</p>
+                @endif
+                @if($activity->info_file)
+                    <x-menu-separator/>
+                    <div class="flex flex-row items-center gap-1">
+                        <x-icon name="o-arrow-top-right-on-square" />
+                        <a target="_blank" class="underline text-sm" href="/storage/{{ $activity->info_file }}">Info-PDF ansehen</a>
+                    </div>
+
+                @endif
             </x-card>
         @endforeach
     </div>

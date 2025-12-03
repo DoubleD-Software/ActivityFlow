@@ -11,6 +11,7 @@ class Activity extends Model
         'description',
         'terms',
         'base_price',
+        'info_file'
     ];
 
     public function voters()

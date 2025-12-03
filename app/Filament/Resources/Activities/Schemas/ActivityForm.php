@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Activities\Schemas;
 
 use App\Enums\ActivityFieldType;
 use App\Models\ActivityField;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -27,11 +28,17 @@ class ActivityForm
                     ->autosize(),
                 Textarea::make('terms')
                     ->autosize(),
+                FileUpload::make('info_file')
+                    ->disk('public')
+                    ->directory('activities')
+                    ->acceptedFileTypes(['application/pdf'])
+                    ->nullable(),
+                TextInput::make('max_participants')
+                    ->numeric(),
                 Repeater::make('fields')
                     ->relationship()
                     ->schema([
                         TextInput::make('label')
-                            ->label('Field Label')
                             ->required(),
                         Select::make('type')
                             ->options([
@@ -44,7 +51,6 @@ class ActivityForm
                             ->reactive()
                             ->required(),
                         TextInput::make('price_modifier')
-                            ->label('Price Modifier')
                             ->numeric()
                             ->prefix('$')
                             ->visible(fn ($get) => $get('type') !== ActivityFieldType::Select->value),

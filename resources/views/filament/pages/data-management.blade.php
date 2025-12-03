@@ -22,7 +22,6 @@
             <p x-show="checking" class="text-warning-600">Checking with server…</p>
             <p x-show="done" class="text-success-600">Codes accepted, mappings auto-downloaded. KEEP THEM SAFE!</p>
         </section>
-
         <section class="space-y-4 border-b pb-4">
             <h2 class="font-bold text-xl">Load Mappings</h2>
             <input
@@ -75,7 +74,6 @@
                 </template>
             </div>
         </section>
-
         <section class="space-y-4 border-b pb-4">
             <h2 class="font-bold text-lg">Generate PDF</h2>
             <p>

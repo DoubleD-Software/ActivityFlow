@@ -8,7 +8,7 @@ class Voter extends Model
 {
     protected $fillable = [
         'code',
-        'activity_id',
+        'priority_id',
         'voted_at',
         'paid_at',
         'amount_paid',
@@ -22,5 +22,10 @@ class Voter extends Model
     public function priorities()
     {
         return $this->hasMany(VoterPriority::class);
+    }
+
+    public function finalPriority()
+    {
+        return $this->hasOne(VoterPriority::class, localKey: 'priority_id');
     }
 }

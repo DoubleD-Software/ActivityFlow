@@ -1,15 +1,65 @@
 <?php
 
 use App\Enums\PhaseEnum;
+use App\Models\Voter;
 use App\Settings\GeneralSettings;
-use function Livewire\Volt\{state};
+use App\Settings\RepresentativeSettings;
+use function Livewire\Volt\{mount, state};
 
-//
+state(['voter' => null]);
+
+mount(function () {
+    if (!session()->has('code')) {
+        return redirect()->route('login');
+    }
+    $voter = Voter::where('code', session('code'))
+        ->with(['priorities' => function ($query) {
+            $query->orderBy('priority');
+        }, 'priorities.activity'])
+        ->first();
+    if (!$voter) {
+        session()->flush();
+        return redirect()->route('login');
+    }
+    if (!$voter->priorities()->exists() && app(GeneralSettings::class)->phase != PhaseEnum::Idle) {
+        return redirect()->route('login');
+    }
+    $this->voter = $voter;
+});
 
 ?>
 
 <div>
     @if(app(GeneralSettings::class)->phase == PhaseEnum::Idle)
         <p class="text-center text-xl">Derzeit ist keine Wahl aktiv!</p>
+    @endif
+    @if(app(GeneralSettings::class)->phase == PhaseEnum::Phase1 && $voter && $voter->priorities()->exists())
+        <x-card class="border-primary border" shadow>
+            <p class="font-semibold text-lg mb-1">Sie haben bereits gewählt!</p>
+            <p class="mb-1">
+                Die Aktivitäten und die exakten Preise werden
+                am {{ app(GeneralSettings::class)->phase_1_end->format('d.m.Y') }}
+                bekannt gegeben. Bis dahin können Sie Ihre Auswahl nicht ändern.
+            </p>
+            <p>
+                Möchten Sie dennoch Ihre Auswahl ändern, kontaktieren Sie bitte den Verantwortlichen.
+                (E-Mail: <a href="mailto:{{ app(RepresentativeSettings::class)->email }}"
+                            class="underline">{{ app(RepresentativeSettings::class)->email }}</a>)
+            </p>
+        </x-card>
+        <x-menu-separator/>
+        <p class="text-xl font-bold mb-3">Deine Aktivitäten</p>
+        <div class="flex flex-col gap-3">
+            @foreach($voter->priorities as $priority)
+                <x-card shadow>
+                    <div class="flex flex-row justify-between text-lg font-semibold">
+                        <p>{{ $loop->iteration }}. {{ $priority->activity->name }}</p>
+                        <p>≈ {{ number_format($priority->calculatePrice()) }}€</p>
+                    </div>
+                    <x-menu-separator/>
+                    <p>{{ $priority->activity->description }}</p>
+                </x-card>
+            @endforeach
+        </div>
     @endif
 </div>

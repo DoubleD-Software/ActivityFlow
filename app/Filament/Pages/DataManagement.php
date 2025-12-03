@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Settings\GeneralSettings;
+use App\Settings\RepresentativeSettings;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -106,5 +107,15 @@ class DataManagement extends Page
     public function getQRPath(): string
     {
         return config('app.url') . '/?code=';
+    }
+
+    public function getRepresentativeEmail(): string
+    {
+        return app(RepresentativeSettings::class)->email;
+    }
+
+    public function getPhase1End(): string
+    {
+        return app(GeneralSettings::class)->phase_1_end->format('d.m.Y');
     }
 }

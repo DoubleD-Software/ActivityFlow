@@ -116,7 +116,7 @@ $save = function () {
     <x-form wire:submit="save" class="flex flex-col gap-3">
         <div>
             <x-checkbox label="Ich akzeptiere die Bedingungen" wire:model="accepted_terms"/>
-            <p class="text-sm">Sie haben diese durchgelesen, verstanden und ihrem Kind erklärt.</p>
+            <p class="text-sm mt-1">Sie haben diese durchgelesen, verstanden und Ihrem Kind erklärt.</p>
         </div>
         <x-slot:actions>
             <x-button

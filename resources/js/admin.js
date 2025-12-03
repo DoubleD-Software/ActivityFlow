@@ -285,6 +285,8 @@ window.excelUpload = function ($wire) {
 
             const template = await $wire.getPhase1Template();
             const qrPath = await $wire.getQRPath();
+            const phase1End = await $wire.getPhase1End();
+            const representativeEmail = await $wire.getRepresentativeEmail();
 
             if (!template) {
                 alert('Phase 1 template not configured on server.');
@@ -323,11 +325,12 @@ window.excelUpload = function ($wire) {
                     const typstSource = template
                         .replace(/{{\s*qr\s*}}/g, "bytes(\"" + svg.toString().replace(/"/g, '\\"')
                             .replace(/(\r\n|\n|\r)/gm, "") + "\")")
+                        .replace(/{{\s*end\s*}}/g, phase1End ?? '')
+                        .replace(/{{\s*email\s*}}/g, representativeEmail.toString().trim().replace(/@/g, '\\@')
+                            ?? '')
                         .replace(/{{\s*name\s*}}/g, person.name ?? '')
                         .replace(/{{\s*class\s*}}/g, person.class ?? '')
                         .replace(/{{\s*code\s*}}/g, person.code ?? '');
-
-                    console.log(typstSource)
 
                     const pdfData = await $typst.pdf({ mainContent: typstSource });
                     pdfBuffers.push(pdfData);

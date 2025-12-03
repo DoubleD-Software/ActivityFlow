@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('voters', function (Blueprint $table) {
             $table->id();
             $table->string("code")->unique();
-            $table->foreignId("activity_id")->nullable()->constrained();
+            $table->foreignId("priority_id")->nullable()->constrained('voter_priorities');
             $table->timestamp("voted_at")->nullable();
             $table->timestamp("paid_at")->nullable();
             $table->decimal("amount_paid", 10)->nullable();

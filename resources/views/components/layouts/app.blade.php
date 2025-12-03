@@ -13,9 +13,9 @@
 <body class="min-h-screen font-sans antialiased bg-base-200 flex flex-col">
     <x-nav sticky>
         <x-slot:brand>
-            <h1 class="text-2xl font-bold">
+            <a href="/" class="text-2xl font-bold">
                 {{ app(\App\Settings\GeneralSettings::class)->event_name }}
-            </h1>
+            </a>
         </x-slot:brand>
         <x-slot:actions>
             @if(session()->has('code'))

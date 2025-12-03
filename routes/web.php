@@ -10,6 +10,7 @@ Route::post('/logout', function () {
 
 Volt::route('/', 'login')->name('login');
 Volt::route('/view', 'view')->name('view');
+Volt::route('/privacy', 'privacy')->name('privacy');
 Volt::route('/flow/selection', 'selection')
     ->name('flow.selection')
     ->middleware('flow.guard');

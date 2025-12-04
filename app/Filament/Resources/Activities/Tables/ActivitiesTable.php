@@ -26,6 +26,7 @@ class ActivitiesTable
                     ->searchable(),
                 TextColumn::make('base_price')
                     ->money()
+                    ->suffix('€')
                     ->sortable(),
                 TextColumn::make('max_voters')
                     ->sortable(),

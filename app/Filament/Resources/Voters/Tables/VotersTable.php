@@ -29,6 +29,7 @@ class VotersTable
                 TextColumn::make('amount_paid')
                     ->money()
                     ->toggleable(isToggledHiddenByDefault: true)
+                    ->suffix('€')
                     ->sortable(),
                 TextColumn::make('voted_at')
                     ->dateTime()

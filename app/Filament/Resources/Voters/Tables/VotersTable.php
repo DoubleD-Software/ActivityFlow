@@ -27,9 +27,9 @@ class VotersTable
                     ->getStateUsing(fn ($record) => ! is_null($record->paid_at))
                     ->sortable(),
                 TextColumn::make('amount_paid')
-                    ->money()
+                    ->numeric()
                     ->toggleable(isToggledHiddenByDefault: true)
-                    ->suffix('€')
+                    ->suffix(' €')
                     ->sortable(),
                 TextColumn::make('voted_at')
                     ->dateTime()

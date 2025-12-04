@@ -23,7 +23,7 @@ class ActivityForm
                     ->required(),
                 TextInput::make('base_price')
                     ->numeric()
-                    ->suffix('€'),
+                    ->suffix(' €'),
                 Textarea::make('description')
                     ->autosize(),
                 Textarea::make('terms')

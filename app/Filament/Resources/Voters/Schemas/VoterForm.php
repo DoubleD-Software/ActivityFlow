@@ -29,7 +29,7 @@ class VoterForm
                     ->native(false),
                 TextInput::make('amount_paid')
                     ->numeric()
-                    ->suffix('€'),
+                    ->suffix(' €'),
             ]);
     }
 }

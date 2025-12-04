@@ -25,8 +25,8 @@ class ActivitiesTable
                     ->toggleable(isToggledHiddenByDefault: true)
                     ->searchable(),
                 TextColumn::make('base_price')
-                    ->money()
-                    ->suffix('€')
+                    ->numeric()
+                    ->suffix(' €')
                     ->sortable(),
                 TextColumn::make('max_voters')
                     ->sortable(),

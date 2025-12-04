@@ -111,24 +111,16 @@ $back = function () use ($answerCount) {
 
 <div>
     <p class="text-xl mb-2 font-bold">Allgemeine Bedingungen</p>
-    <p class="mb-6">
-        {{ $generalTerms }}
-    </p>
+    <p class="mb-6 whitespace-pre-line">{{ $generalTerms }}</p>
     @if($activities->isNotEmpty())
         <div class="mb-4 space-y-4">
             @foreach($activities as $activity)
                 <div>
-                    <p class="font-semibold">
-                        {{ $loop->iteration }}. {{ $activity->name }}
-                    </p>
+                    <p class="font-semibold">{{ $loop->iteration }}. {{ $activity->name }}</p>
                     @if($activity->terms)
-                        <p>
-                            {{ $activity->terms }}
-                        </p>
+                        <p class="whitespace-pre-line">{{ $activity->terms }}</p>
                     @else
-                        <p>
-                            Keine zusätzlichen Bedingungen für diese Aktivität.
-                        </p>
+                        <p>Keine zusätzlichen Bedingungen für diese Aktivität.</p>
                     @endif
                 </div>
             @endforeach

@@ -9,6 +9,7 @@ services:
     restart: unless-stopped
     volumes:
       - ../../storage/app:/var/www/html/storage/app
+      - ../../database/database.sqlite:/var/www/html/database/database.sqlite
       - public-data:/var/www/html/public
     networks:
       - app-network

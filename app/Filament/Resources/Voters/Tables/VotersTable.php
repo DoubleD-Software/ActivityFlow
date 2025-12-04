@@ -17,7 +17,7 @@ class VotersTable
             ->columns([
                 TextColumn::make('code')
                     ->searchable(),
-                TextColumn::make('activity.name')
+                TextColumn::make('finalPriority.activity.name')
                     ->label('Activity')
                     ->sortable()
                     ->searchable(),

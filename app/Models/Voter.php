@@ -14,11 +14,6 @@ class Voter extends Model
         'amount_paid',
     ];
 
-    public function activity()
-    {
-        return $this->belongsTo(Activity::class);
-    }
-
     public function priorities()
     {
         return $this->hasMany(VoterPriority::class);

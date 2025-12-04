@@ -2,9 +2,12 @@
 
 namespace App\Filament\Resources\Voters\Schemas;
 
+use App\Models\Voter;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Schema;
 
 class VoterForm
@@ -15,9 +18,11 @@ class VoterForm
             ->components([
                 TextInput::make('code')
                     ->required(),
-                Select::make('activity_id')
-                    ->relationship('activity', 'name')
-                    ->searchable(),
+                TextEntry::make('activity')
+                    ->label('Activity')
+                    ->state(fn (?Voter $record) =>
+                        $record?->finalPriority?->activity?->name ?? '—'
+                    ),
                 DateTimePicker::make('voted_at')
                     ->native(false),
                 DateTimePicker::make('paid_at')

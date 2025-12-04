@@ -40,12 +40,12 @@ mount(function () {
         <x-card class="border-primary border" shadow>
             <p class="font-semibold text-lg mb-1">Sie haben bereits gewählt!</p>
             <p class="mb-1">
-                Die Aktivitäten und die exakten Preise werden
-                am {{ app(GeneralSettings::class)->phase_1_end->format('d.m.Y') }}
-                bekannt gegeben. Bis dahin können Sie Ihre Auswahl nicht ändern.
+                Die Aktivitäten und die exakten Preise werden nach Ende der Wahl
+                ({{ app(GeneralSettings::class)->phase_1_end->format('d.m.Y') }})
+                schnellstmöglich bekannt gegeben.
             </p>
             <p>
-                Möchten Sie dennoch Ihre Auswahl ändern, kontaktieren Sie bitte den Verantwortlichen.
+                Möchten Sie Ihre Auswahl ändern, kontaktieren Sie bitte den Verantwortlichen.
                 (E-Mail: <a href="mailto:{{ app(RepresentativeSettings::class)->email }}"
                             class="underline">{{ app(RepresentativeSettings::class)->email }}</a>)
             </p>

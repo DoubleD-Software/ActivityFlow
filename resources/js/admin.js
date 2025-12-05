@@ -104,11 +104,18 @@ window.excelUpload = function ($wire) {
                 if (res.status === 'ok') {
                     this.done = true
                     this.checking = false
-                    this.localVoters = this.processed.map(p => ({
-                        code: p.code,
-                        name: p.name,
-                        class: p.class,
-                    }));
+                    // merge new entries
+                    const existingByCode = new Map(
+                        this.localVoters.map(v => [v.code, v])
+                    )
+                    for (const p of this.processed) {
+                        existingByCode.set(p.code, {
+                            code: p.code,
+                            name: p.name,
+                            class: p.class,
+                        })
+                    }
+                    this.localVoters = Array.from(existingByCode.values())
                     this.updateLocalStorage();
                     await this.exportExcel()
                     return
@@ -131,7 +138,7 @@ window.excelUpload = function ($wire) {
         async exportExcel() {
             const data = [
                 ["Code", "Name", "Class"],
-                ...this.processed.map(item => [
+                ...this.localVoters.map(item => [
                     item.code,
                     item.name,
                     item.class,

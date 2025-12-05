@@ -16,7 +16,7 @@ $revealEmail = function () {
 
 <div>
     <h1 class="text-2xl font-semibold mb-4">Datenschutzerklärung</h1>
-    <p class="mb-6 text-sm">Letzte Aktualisierung: 03.12.2026</p>
+    <p class="mb-6 text-sm">Letzte Aktualisierung: 03.12.2025</p>
 
     <section class="mb-6">
         <p>

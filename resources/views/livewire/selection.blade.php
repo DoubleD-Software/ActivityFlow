@@ -3,7 +3,7 @@
 use App\Models\Activity;
 use function Livewire\Volt\{mount, state};
 
-state(['activities' => Activity::all(), 'priorities' => [], 'priority_amount' => 1]);
+state(['activities' => Activity::all(), 'priorities' => [], 'priority_amount' => 1, 'code' => session('code')]);
 
 $clearAnswerError = fn(int $priority) => $this->resetErrorBag("priorities.$priority");
 
@@ -60,6 +60,12 @@ mount(function () {
 ?>
 
 <div>
+    <x-card class="border-primary border" shadow>
+        <p>
+            Sie haben sich erfolgreich mit dem Code <strong>{{ $code }}</strong> angemeldet.
+        </p>
+    </x-card>
+    <x-menu-separator/>
     <p class="text-xl font-bold mb-3">Aktivitäten</p>
     <div class="flex flex-col gap-3">
         @foreach($activities as $activity)
@@ -80,7 +86,6 @@ mount(function () {
                         <x-icon name="o-arrow-top-right-on-square" />
                         <a target="_blank" class="underline text-sm" href="/storage/{{ $activity->info_file }}">Info-PDF ansehen</a>
                     </div>
-
                 @endif
             </x-card>
         @endforeach

@@ -3,6 +3,10 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Auth\Login;
+use App\Filament\Widgets\ActivityStatsChart;
+use App\Filament\Widgets\StatsOverview;
+use App\Filament\Widgets\VoterStatsChart;
+use App\Models\VoterPriority;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -16,6 +20,7 @@ use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
+use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -34,6 +39,13 @@ class AdminPanelProvider extends PanelProvider
             fn (): string => Blade::render("@vite(['resources/js/admin.js'])")
         );
 
+        $priorityWidgets = VoterPriority::query()
+            ->distinct()
+            ->orderBy('priority')
+            ->pluck('priority')
+            ->map(fn ($p) => ActivityStatsChart::make(['priority' => $p]))
+            ->all();
+
         return $panel
             ->default()
             ->id('admin')
@@ -48,10 +60,10 @@ class AdminPanelProvider extends PanelProvider
             ->pages([
                 Dashboard::class,
             ])
-            ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([
-                AccountWidget::class,
-                FilamentInfoWidget::class,
+                StatsOverview::make(),
+                ...$priorityWidgets,
+                VoterStatsChart::make(),
             ])
             ->middleware([
                 EncryptCookies::class,

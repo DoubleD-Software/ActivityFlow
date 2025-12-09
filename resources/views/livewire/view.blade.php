@@ -59,8 +59,10 @@ mount(function () {
                         <p>{{ $loop->iteration }}. {{ $priority->activity->name }}</p>
                         <p>≈ {{ number_format($priority->calculatePrice()) }} €</p>
                     </div>
-                    <x-menu-separator/>
-                    <p>{{ $priority->activity->description }}</p>
+                    @if($priority->activity->description)
+                        <x-menu-separator/>
+                        <p>{{ $priority->activity->description }}</p>
+                    @endif
                 </x-card>
             @endforeach
         </div>

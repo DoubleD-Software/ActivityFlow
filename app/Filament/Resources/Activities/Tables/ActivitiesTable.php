@@ -43,6 +43,7 @@ class ActivitiesTable
             ])
             ->recordActions([
                 EditAction::make(),
+                DeleteBulkAction::make(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

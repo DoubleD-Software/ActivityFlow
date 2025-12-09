@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Voters\Tables;
 
 use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\IconColumn;
@@ -21,6 +22,11 @@ class VotersTable
                     ->label('Activity')
                     ->sortable()
                     ->searchable(),
+                IconColumn::make('is_voted')
+                    ->label('Voted?')
+                    ->boolean()
+                    ->getStateUsing(fn ($record) => ! is_null($record->voted_at))
+                    ->sortable(),
                 IconColumn::make('is_paid')
                     ->label('Paid?')
                     ->boolean()
@@ -50,6 +56,7 @@ class VotersTable
             ])
             ->recordActions([
                 EditAction::make(),
+                DeleteAction::make(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

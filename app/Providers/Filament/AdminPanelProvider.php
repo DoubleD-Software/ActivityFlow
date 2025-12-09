@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Auth\Login;
 use App\Filament\Widgets\ActivityStatsChart;
+use App\Filament\Widgets\ActivityStatsCharts;
 use App\Filament\Widgets\StatsOverview;
 use App\Filament\Widgets\VoterStatsChart;
 use App\Models\VoterPriority;
@@ -57,14 +58,7 @@ class AdminPanelProvider extends PanelProvider
             ->favicon('/favicon.svg')
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
-            ->pages([
-                Dashboard::class,
-            ])
-            ->widgets([
-                StatsOverview::make(),
-                ...$priorityWidgets,
-                VoterStatsChart::make(),
-            ])
+            ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,

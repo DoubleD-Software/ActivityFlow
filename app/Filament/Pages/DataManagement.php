@@ -118,4 +118,27 @@ class DataManagement extends Page
     {
         return app(GeneralSettings::class)->phase_1_end->format('d.m.Y');
     }
+
+    public function getClassStats(array $codes): array
+    {
+        if (empty($codes)) {
+            return [
+                'status' => 'ok',
+                'paid'   => 0,
+                'voted'  => 0,
+            ];
+        }
+
+        $row = DB::table('voters')
+            ->whereIn('code', $codes)
+            ->selectRaw('SUM(CASE WHEN paid_at IS NOT NULL THEN 1 ELSE 0 END) as paid,
+                SUM(CASE WHEN voted_at IS NOT NULL THEN 1 ELSE 0 END) as voted')
+            ->first();
+
+        return [
+            'status' => 'ok',
+            'paid'   => (int) ($row->paid ?? 0),
+            'voted'  => (int) ($row->voted ?? 0),
+        ];
+    }
 }

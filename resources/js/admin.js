@@ -73,6 +73,8 @@ window.excelUpload = function ($wire) {
 
         classOptions: [], selectedClass: '__all', // for PDF export
 
+        statsSelectedClass: '', statsPaid: null, statsVoted: null, statsTotal: null, statsLoading: false, statsReady: false, // for class stats
+
         async handleFileChange(e) {
             const file = e.target.files?.[0]
             if (!file) return
@@ -133,6 +135,89 @@ window.excelUpload = function ($wire) {
                     })
                 }
             }
+        },
+
+        codesForClass(cls) {
+            const normalized = cls || 'Unknown';
+            return this.localVoters
+                .filter(v => (v.class || 'Unknown') === normalized)
+                .map(v => v.code);
+        },
+
+        async handleStats() {
+            if (!this.localVoters.length) {
+                alert('No voters in local storage. Import or generate first.');
+                return;
+            }
+
+            this.statsReady = false;
+
+            if (!this.statsSelectedClass) {
+                return;
+            }
+
+            if (this.statsSelectedClass === '__all_excel') {
+                await this.exportClassStatsExcel();
+            } else {
+                await this.fetchSingleClassStats(this.statsSelectedClass);
+            }
+        },
+
+        async fetchSingleClassStats(cls) {
+            const codes = this.codesForClass(cls);
+
+            this.statsLoading = true;
+            this.statsTotal = codes.length;
+
+            if (!codes.length) {
+                this.statsPaid = 0;
+                this.statsVoted = 0;
+                this.statsLoading = false;
+                this.statsReady = true;
+                return;
+            }
+
+            const res = await $wire.getClassStats(codes);
+
+            if (res && res.status === 'ok') {
+                this.statsPaid = res.paid ?? 0;
+                this.statsVoted = res.voted ?? 0;
+            } else {
+                this.statsPaid = 0;
+                this.statsVoted = 0;
+                alert('Unexpected response from server while loading statistics.');
+            }
+
+            this.statsLoading = false;
+            this.statsReady = true;
+        },
+
+        async exportClassStatsExcel() {
+            this.statsLoading = true;
+
+            const rows = [['Class', 'Voted', 'Paid', 'Total']];
+
+            for (const cls of this.classOptions) {
+                const codes = this.codesForClass(cls);
+                if (!codes.length) continue;
+                const res = await $wire.getClassStats(codes);
+                const voted = res && res.status === 'ok' ? (res.voted ?? 0) : 0;
+                const paid = res && res.status === 'ok' ? (res.paid ?? 0) : 0;
+                const total = codes.length;
+                rows.push([cls, voted, paid, total]);
+            }
+
+            const worksheet = XLSX.utils.aoa_to_sheet(rows);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Class stats');
+
+            const now = new Date();
+            const pad = (n) => n.toString().padStart(2, '0');
+            const formatted = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+
+            XLSX.writeFile(workbook, `class_stats_${formatted}.xlsx`);
+
+            this.statsLoading = false;
         },
 
         async exportExcel() {

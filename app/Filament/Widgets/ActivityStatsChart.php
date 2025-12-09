@@ -7,6 +7,8 @@ use Filament\Widgets\ChartWidget;
 
 class ActivityStatsChart extends ChartWidget
 {
+    protected ?string $pollingInterval = null;
+
     public int $priority = 0;
 
     public function getHeading(): ?string
@@ -33,9 +35,9 @@ class ActivityStatsChart extends ChartWidget
         )->values()->all();
         return [
             'datasets' => [[
-                'data'            => $data,
+                'data' => $data,
                 'backgroundColor' => $colors,
-                'borderWidth'     => 0,
+                'borderWidth' => 0,
             ]],
             'labels' => $labels,
         ];

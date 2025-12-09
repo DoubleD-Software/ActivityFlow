@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Models\Voter;
+use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -13,16 +14,20 @@ class StatsOverview extends StatsOverviewWidget
 
     protected function getStats(): array
     {
+        $totalVoters = Voter::count();
+
         [$paidChart, $totalPaid]   = $this->buildChartData('paid_at');
         [$votedChart, $totalVoted] = $this->buildChartData('voted_at');
+
+        $percentageVoted = $totalVoters > 0 ? ($totalVoted / $totalVoters) * 100 : 0;
+        $percentagePaidOfVoted = $totalVoted > 0 ? ($totalPaid / $totalVoted) * 100 : 0;
+
         return [
-            Stat::make('Registered voters', Voter::count()),
-            Stat::make('Voted voters', $totalVoted)
-                ->description('Graph based on last 30 days')
+            Stat::make('Registered voters', $totalVoters),
+            Stat::make('Voted voters', sprintf('%d (%.1f%%)', $totalVoted, $percentageVoted))
                 ->chart($votedChart)
                 ->color('primary'),
-            Stat::make('Paid voters', $totalPaid)
-                ->description('Graph based on last 30 days')
+            Stat::make('Paid voters', sprintf('%d (%.1f%%)', $totalPaid, $percentagePaidOfVoted))
                 ->chart($paidChart)
                 ->color('success'),
         ];
@@ -32,6 +37,13 @@ class StatsOverview extends StatsOverviewWidget
     {
         $start = now()->subDays(29)->startOfDay();
         $end = now()->endOfDay();
+        $firstDateValue = Voter::whereNotNull($column)->min($column);
+        if ($firstDateValue) {
+            $firstDate = Carbon::parse($firstDateValue)->startOfDay();
+            if ($firstDate->greaterThan($start) && $firstDate->lessThan($end)) {
+                $start = $firstDate;
+            }
+        }
         $perDay = Voter::whereNotNull($column)
             ->whereBetween($column, [$start, $end])
             ->selectRaw('DATE(' . $column . ') as date, COUNT(*) as aggregate')

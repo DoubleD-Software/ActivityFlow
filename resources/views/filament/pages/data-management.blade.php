@@ -85,9 +85,9 @@
                     <span>Select class:</span>
                     <select
                         x-model="selectedClass"
-                        class="fi-select min-w-[10rem] border rounded px-2 py-1"
+                        class="fi-select min-w-40 border rounded px-2 py-1"
                     >
-                        <option value="__all">All</option>
+                        <option value="__all">All (Excel)</option>
                         <template x-for="cls in classOptions" :key="cls">
                             <option :value="cls" x-text="cls"></option>
                         </template>
@@ -115,7 +115,7 @@
                     <div class="flex flex-wrap items-center gap-3">
                         <label class="flex items-center gap-2">
                             <span>Select class:</span>
-                            <select x-model="statsSelectedClass" class="fi-select min-w-[10rem] border rounded px-2 py-1">
+                            <select x-model="statsSelectedClass" class="fi-select min-w-40 border rounded px-2 py-1">
                                 <template x-for="cls in classOptions" :key="cls">
                                     <option :value="cls" x-text="cls"></option>
                                 </template>

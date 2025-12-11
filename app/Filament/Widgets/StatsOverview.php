@@ -24,10 +24,10 @@ class StatsOverview extends StatsOverviewWidget
 
         return [
             Stat::make('Registered voters', $totalVoters),
-            Stat::make('Voted voters', sprintf('%d (%.1f%%)', $totalVoted, $percentageVoted))
+            Stat::make('Voted voters', sprintf('%d (%d%%)', $totalVoted, round($percentageVoted)))
                 ->chart($votedChart)
                 ->color('primary'),
-            Stat::make('Paid voters', sprintf('%d (%.1f%%)', $totalPaid, $percentagePaidOfVoted))
+            Stat::make('Paid voters', sprintf('%d (%d%%)', $totalPaid, round($percentagePaidOfVoted)))
                 ->chart($paidChart)
                 ->color('success'),
         ];

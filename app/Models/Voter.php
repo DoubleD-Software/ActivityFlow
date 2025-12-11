@@ -21,6 +21,6 @@ class Voter extends Model
 
     public function finalPriority()
     {
-        return $this->hasOne(VoterPriority::class, localKey: 'priority_id');
+        return $this->belongsTo(VoterPriority::class, 'priority_id');
     }
 }

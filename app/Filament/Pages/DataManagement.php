@@ -45,7 +45,6 @@ class DataManagement extends Page
     public function deleteAllCodes(): void
     {
         DB::table('voters')->truncate();
-
         Notification::make()
             ->title('All codes deleted')
             ->success()
@@ -57,6 +56,7 @@ class DataManagement extends Page
         return [
             Action::make('deleteAllCodes')
                 ->label('Delete all codes')
+                ->icon('heroicon-m-exclamation-triangle')
                 ->color('danger')
                 ->requiresConfirmation()
                 ->modalHeading('Delete all codes?')
@@ -64,7 +64,6 @@ class DataManagement extends Page
                 ->modalSubmitActionLabel('Yes, delete everything')
                 ->action(function (): void {
                     DB::table('voters')->truncate();
-
                     Notification::make()
                         ->title('All codes deleted')
                         ->success()
@@ -124,8 +123,8 @@ class DataManagement extends Page
         if (empty($codes)) {
             return [
                 'status' => 'ok',
-                'paid'   => 0,
-                'voted'  => 0,
+                'paid' => 0,
+                'voted' => 0,
             ];
         }
 
@@ -137,8 +136,8 @@ class DataManagement extends Page
 
         return [
             'status' => 'ok',
-            'paid'   => (int) ($row->paid ?? 0),
-            'voted'  => (int) ($row->voted ?? 0),
+            'paid' => (int) ($row->paid ?? 0),
+            'voted' => (int) ($row->voted ?? 0),
         ];
     }
 }

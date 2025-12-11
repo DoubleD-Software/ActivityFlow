@@ -28,6 +28,7 @@ class VoterForm
                     ->relationship('priorities')
                     ->orderColumn('priority')
                     ->defaultItems(0)
+                    ->collapsed(true)
                     ->live()
                     ->afterStateHydrated(function (Repeater $component, ?array $state) {
                         if (!is_array($state)) {
@@ -86,7 +87,16 @@ class VoterForm
                             ->addable(false)
                             ->deletable(false)
                             ->reorderable(false)
-                            ->visible(fn (Get $get) => filled($get('activity_id')))
+                            ->visible(function (Get $get): bool {
+                                $activityId = $get('activity_id');
+                                if (!$activityId) {
+                                    return false;
+                                }
+                                return ActivityField::query()
+                                    ->where('activity_id', $activityId)
+                                    ->where('type', ActivityFieldType::Select->value)
+                                    ->exists();
+                            })
                             ->schema([
                                 Hidden::make('id'),
                                 Hidden::make('activity_field_id'),

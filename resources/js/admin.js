@@ -156,7 +156,7 @@ window.excelUpload = function ($wire) {
                 return;
             }
 
-            if (this.statsSelectedClass === '__all_excel') {
+            if (this.statsSelectedClass === '__all') {
                 await this.exportClassStatsExcel();
             } else {
                 await this.fetchSingleClassStats(this.statsSelectedClass);
@@ -239,6 +239,83 @@ window.excelUpload = function ($wire) {
             const formatted = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`
 
             XLSX.writeFile(workbook, `voters_${formatted}.xlsx`)
+        },
+
+        async exportExcelWithVoted() {
+            if (!this.localVoters.length) {
+                alert('No voters in local storage. Import or generate first.');
+                return;
+            }
+
+            let targetVoters;
+            if (this.statsSelectedClass === '__all') {
+                targetVoters = this.localVoters;
+            } else {
+                const cls = this.statsSelectedClass || 'Unknown';
+                targetVoters = this.localVoters.filter(v => (v.class || 'Unknown') === cls);
+            }
+
+            if (!targetVoters.length) {
+                alert('No voters found for the selected class.');
+                return;
+            }
+
+            const codes = targetVoters.map(v => v.code).filter(Boolean);
+
+            const res = await $wire.getVotedStates(codes);
+            if (!res || res.status !== 'ok') {
+                alert('Unexpected response from server while loading voted states.');
+                return;
+            }
+
+            const votedByCode = res.votedByCode ?? {};
+
+            const sortedVoters = [...targetVoters].sort((a, b) => {
+                const aVoted = votedByCode[a.code] ? 1 : 0;
+                const bVoted = votedByCode[b.code] ? 1 : 0;
+
+                // voted first (1), not voted last (0)
+                if (aVoted !== bVoted) return bVoted - aVoted;
+
+                // stable-ish tie-breakers (optional but nice)
+                const aClass = (a.class ?? '').toString();
+                const bClass = (b.class ?? '').toString();
+                const classCmp = aClass.localeCompare(bClass);
+                if (classCmp !== 0) return classCmp;
+
+                const aName = (a.name ?? '').toString();
+                const bName = (b.name ?? '').toString();
+                const nameCmp = aName.localeCompare(bName);
+                if (nameCmp !== 0) return nameCmp;
+
+                const aCode = (a.code ?? '').toString();
+                const bCode = (b.code ?? '').toString();
+                return aCode.localeCompare(bCode);
+            });
+
+            const rows = [
+                ["Code", "Name", "Class", "Voted?"],
+                ...sortedVoters.map(v => [
+                    v.code ?? '',
+                    v.name ?? '',
+                    v.class ?? '',
+                    votedByCode[v.code] ? 'Yes' : 'No',
+                ]),
+            ];
+
+            const worksheet = XLSX.utils.aoa_to_sheet(rows);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Voted state");
+
+            const now = new Date()
+            const pad = (n) => n.toString().padStart(2, '0')
+            const formatted = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`
+
+            const suffix = this.selectedClass === '__all'
+                ? 'all'
+                : (this.selectedClass || 'Unknown').toString().replace(/[^A-Za-z0-9_-]+/g, '_');
+
+            XLSX.writeFile(workbook, `voters_voted_${suffix}_${formatted}.xlsx`)
         },
 
         async init() {

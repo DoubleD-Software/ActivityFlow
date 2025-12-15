@@ -87,7 +87,7 @@
                         x-model="selectedClass"
                         class="fi-select min-w-40 border rounded px-2 py-1"
                     >
-                        <option value="__all">All (Excel)</option>
+                        <option value="__all">All</option>
                         <template x-for="cls in classOptions" :key="cls">
                             <option :value="cls" x-text="cls"></option>
                         </template>
@@ -119,13 +119,20 @@
                                 <template x-for="cls in classOptions" :key="cls">
                                     <option :value="cls" x-text="cls"></option>
                                 </template>
-                                <option value="__all_excel">All (Excel)</option>
+                                <option value="__all">All (Excel)</option>
                             </select>
                         </label>
-
                         <button type="button" class="fi-btn fi-btn-primary" @click="handleStats">
                             <span x-show="!statsLoading">Show statistics</span>
                             <span x-show="statsLoading">Loading…</span>
+                        </button>
+                        <button
+                            type="button"
+                            class="fi-btn fi-btn-secondary"
+                            @click="exportExcelWithVoted"
+                            x-show="localCount > 0"
+                        >
+                            Export voted status
                         </button>
                     </div>
                     <div class="text-sm space-y-1" x-show="statsReady && statsSelectedClass !== '__all_excel' && !statsLoading">

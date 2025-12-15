@@ -127,17 +127,44 @@ class DataManagement extends Page
                 'voted' => 0,
             ];
         }
-
         $row = DB::table('voters')
             ->whereIn('code', $codes)
             ->selectRaw('SUM(CASE WHEN paid_at IS NOT NULL THEN 1 ELSE 0 END) as paid,
                 SUM(CASE WHEN voted_at IS NOT NULL THEN 1 ELSE 0 END) as voted')
             ->first();
-
         return [
             'status' => 'ok',
             'paid' => (int) ($row->paid ?? 0),
             'voted' => (int) ($row->voted ?? 0),
+        ];
+    }
+
+    public function getVotedStates(array $codes): array
+    {
+        $codes = collect($codes)
+            ->filter(fn ($c) => is_string($c) && trim($c) !== '')
+            ->map(fn ($c) => trim($c))
+            ->unique()
+            ->values();
+        if ($codes->isEmpty()) {
+            return [
+                'status' => 'ok',
+                'votedByCode' => [],
+            ];
+        }
+        $votedCodes = DB::table('voters')
+            ->whereIn('code', $codes->all())
+            ->whereNotNull('voted_at')
+            ->pluck('code')
+            ->all();
+        $votedSet = array_fill_keys($votedCodes, true);
+        $votedByCode = [];
+        foreach ($codes as $code) {
+            $votedByCode[$code] = isset($votedSet[$code]);
+        }
+        return [
+            'status' => 'ok',
+            'votedByCode' => $votedByCode,
         ];
     }
 }

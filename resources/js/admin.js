@@ -73,7 +73,7 @@ window.excelUpload = function ($wire) {
 
         classOptions: [], selectedClass: '__all', // for PDF export
 
-        statsSelectedClass: '', statsPaid: null, statsVoted: null, statsTotal: null, statsLoading: false, statsReady: false, // for class stats
+        statsSelectedClass: '__all', statsPaid: null, statsVoted: null, statsTotal: null, statsLoading: false, statsReady: false, // for class stats
 
         async handleFileChange(e) {
             const file = e.target.files?.[0]

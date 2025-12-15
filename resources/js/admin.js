@@ -65,6 +65,14 @@ function parseExcel(buffer) {
     return { entries, skipped }
 }
 
+function autoFitCols(aoa, min = 8, max = 60) {
+    const colCount = Math.max(0, ...aoa.map(r => (r ? r.length : 0)));
+    return Array.from({ length: colCount }, (_, i) => {
+        const w = Math.max(0, ...aoa.map(r => (r?.[i] ?? '').toString().length));
+        return { wch: Math.min(max, Math.max(min, w + 2)) };
+    });
+}
+
 window.excelUpload = function ($wire) {
     return {
         rows: 0, skipped: 0, processed: [], checking: false, done: false, // for export
@@ -75,8 +83,7 @@ window.excelUpload = function ($wire) {
 
         selectedClasses: [], maxPriorities: 2, // CHANGEME priorities; for aggregated export
 
-        // Activity export (per-activity)
-        activities: [], selectedActivityId: null,
+        activities: [], selectedActivityId: null, // Activity export (per-activity)
 
         async handleFileChange(e) {
             const file = e.target.files?.[0]
@@ -158,6 +165,7 @@ window.excelUpload = function ($wire) {
             ];
 
             const worksheet = XLSX.utils.aoa_to_sheet(data);
+            worksheet['!cols'] = autoFitCols(data);
             const workbook = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(workbook, worksheet, "Export");
 
@@ -207,13 +215,13 @@ window.excelUpload = function ($wire) {
             const headerBottom = ['Name', 'Total', 'Voted', 'Paid'];
 
             if (activities.length > 0) {
-                headerTop.push('Final Activity', ...Array(activities.length - 1).fill(''));
+                headerTop.push('Final Activity', ...Array(activities.length - 1));
                 headerBottom.push(...activities);
             }
 
             for (let p = 1; p <= priCount; p++) {
                 if (activities.length > 0) {
-                    headerTop.push(`Priority ${p}`, ...Array(activities.length - 1).fill(''));
+                    headerTop.push(`Priority ${p}`, ...Array(activities.length - 1));
                     headerBottom.push(...activities);
                 }
             }
@@ -276,7 +284,9 @@ window.excelUpload = function ($wire) {
             }
 
             const worksheetClasses = XLSX.utils.aoa_to_sheet(classesRows);
+            worksheetClasses['!cols'] = autoFitCols(classesRows);
             const worksheetVoters = XLSX.utils.aoa_to_sheet(votersRows);
+            worksheetVoters['!cols'] = autoFitCols(votersRows);
             const workbook = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(workbook, worksheetClasses, 'Classes');
             XLSX.utils.book_append_sheet(workbook, worksheetVoters, 'Voters');
@@ -370,7 +380,9 @@ window.excelUpload = function ($wire) {
             }
 
             const wsOverview = XLSX.utils.aoa_to_sheet(overviewRows);
+            wsOverview['!cols'] = autoFitCols(overviewRows);
             const wsVoters = XLSX.utils.aoa_to_sheet(voterRows);
+            wsVoters['!cols'] = autoFitCols(voterRows);
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, wsOverview, 'Activity');
             XLSX.utils.book_append_sheet(wb, wsVoters, 'Voters');

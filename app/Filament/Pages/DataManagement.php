@@ -180,7 +180,7 @@ class DataManagement extends Page
             $priorityRows = DB::table('voter_priorities')
                 ->join('activities', 'activities.id', '=', 'voter_priorities.activity_id')
                 ->whereIn('voter_id', $voterIds->all())
-                ->whereBetween('priority', [1, max(1, $maxPriorities)])
+                ->whereBetween('priority', [0, max(1, $maxPriorities) - 1])
                 ->select('voter_priorities.voter_id', 'voter_priorities.priority', 'activities.name as activity_name')
                 ->get();
         }
@@ -188,7 +188,7 @@ class DataManagement extends Page
         $priorityByVoter = [];
         foreach ($priorityRows as $pr) {
             $vid = (int) $pr->voter_id;
-            $p = (int) $pr->priority;
+            $p = ((int) $pr->priority) + 1;
             if (!isset($priorityByVoter[$vid])) $priorityByVoter[$vid] = [];
             if (!isset($priorityByVoter[$vid][$p])) {
                 $priorityByVoter[$vid][$p] = $pr->activity_name;

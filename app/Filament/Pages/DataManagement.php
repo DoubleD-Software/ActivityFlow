@@ -293,4 +293,166 @@ class DataManagement extends Page
             'maxPriorities' => max(1, $maxPriorities),
         ];
     }
+
+    public function getActivitiesList(): array
+    {
+        $rows = DB::table('activities')
+            ->select('id', 'name')
+            ->orderBy('name')
+            ->get()
+            ->map(fn ($r) => ['id' => (int) $r->id, 'name' => (string) $r->name])
+            ->values()
+            ->all();
+        return ['status' => 'ok', 'activities' => $rows,];
+    }
+
+    /* This thing outputs this:
+     * - activity: { id, name }
+     * - fields: [ { id, label, required, options: [ { index, label } ] } ]
+     * - overview: { totalFinal:int, paid:int, fieldCounts: { [fieldId]: { options: { [index]: count }, unset?: int } } }
+     * - votersByCode: { [code]: { paid: bool, answers: { [fieldId]: { index:int|null, label:string|null } } } }
+     */
+    public function getActivityExportData(int $activityId): array
+    {
+        $activity = DB::table('activities')->where('id', $activityId)->first();
+        if (!$activity) {
+            return [
+                'status' => 'ok',
+                'activity' => null,
+                'fields' => [],
+                'overview' => [
+                    'totalFinal' => 0,
+                    'paid' => 0,
+                    'fieldCounts' => new \stdClass(),
+                ],
+                'votersByCode' => new \stdClass(),
+            ];
+        }
+        $finalRows = DB::table('voters')
+            ->join('voter_priorities', 'voter_priorities.id', '=', 'voters.priority_id')
+            ->where('voter_priorities.activity_id', $activityId)
+            ->select('voters.id as voter_id', 'voters.code', 'voters.paid_at', 'voters.priority_id')
+            ->get();
+        $totalFinal = $finalRows->count();
+        $paidCount = $finalRows->filter(fn ($r) => !is_null($r->paid_at))->count();
+        $priorityIds = $finalRows->pluck('priority_id')->filter()->unique()->values();
+        $priorityIdToCode = [];
+        $codeToPaid = [];
+        foreach ($finalRows as $r) {
+            $priorityIdToCode[(int) $r->priority_id] = (string) $r->code;
+            $codeToPaid[(string) $r->code] = !is_null($r->paid_at);
+        }
+
+        $fieldRows = DB::table('activity_fields')
+            ->where('activity_id', $activityId)
+            ->where('type', \App\Enums\ActivityFieldType::Select->value)
+            ->select('id', 'label', 'required', 'options')
+            ->orderBy('id')
+            ->get();
+        $fields = [];
+        $fieldIds = [];
+        foreach ($fieldRows as $fr) {
+            $opts = [];
+            $parts = explode(';', (string) ($fr->options ?? ''));
+            for ($i = 0; $i < count($parts); $i += 2) {
+                $label = $parts[$i] ?? null;
+                if ($label === null) continue;
+                $opts[] = [
+                    'index' => (int) ($i / 2),
+                    'label' => (string) $label,
+                ];
+            }
+            $fields[] = [
+                'id' => (int) $fr->id,
+                'label' => (string) $fr->label,
+                'required' => (bool) $fr->required,
+                'options' => $opts,
+            ];
+            $fieldIds[] = (int) $fr->id;
+        }
+
+        $fieldCounts = [];
+        $answeredNonNull = [];
+        foreach ($fields as $f) {
+            $counts = [];
+            foreach ($f['options'] as $opt) {
+                $counts[(int) $opt['index']] = 0;
+            }
+            $fieldCounts[$f['id']] = [
+                'options' => $counts,
+            ];
+            $answeredNonNull[$f['id']] = 0;
+        }
+
+        $votersByCode = [];
+        if ($priorityIds->isNotEmpty() && !empty($fieldIds)) {
+            $answers = DB::table('voter_activity_fields')
+                ->whereIn('priority_id', $priorityIds->all())
+                ->whereIn('activity_field_id', $fieldIds)
+                ->select('priority_id', 'activity_field_id', 'value')
+                ->get();
+            foreach ($answers as $ans) {
+                $code = $priorityIdToCode[(int) $ans->priority_id] ?? null;
+                if ($code === null) continue;
+                $fieldId = (int) $ans->activity_field_id;
+                $val = $ans->value;
+                $decoded = is_array($val) ? $val : json_decode($val ?? 'null', true);
+                $idx = null;
+                $label = null;
+                if (is_array($decoded)) {
+                    $idx = isset($decoded['index']) ? (int) $decoded['index'] : null;
+                    $label = isset($decoded['label']) ? (string) $decoded['label'] : null;
+                }
+                if (!isset($votersByCode[$code])) {
+                    $votersByCode[$code] = [
+                        'paid' => $codeToPaid[$code] ?? false,
+                        'answers' => [],
+                    ];
+                }
+                $votersByCode[$code]['answers'][$fieldId] = [
+                    'index' => $idx,
+                    'label' => $label,
+                ];
+                if ($idx !== null && isset($fieldCounts[$fieldId])) {
+                    if (!isset($fieldCounts[$fieldId]['options'][$idx])) {
+                        $fieldCounts[$fieldId]['options'][$idx] = 0;
+                    }
+                    $fieldCounts[$fieldId]['options'][$idx]++;
+                    $answeredNonNull[$fieldId]++;
+                }
+            }
+        }
+
+        foreach ($finalRows as $r) {
+            $code = (string) $r->code;
+            if (!isset($votersByCode[$code])) {
+                $votersByCode[$code] = [
+                    'paid' => !is_null($r->paid_at),
+                    'answers' => [],
+                ];
+            }
+        }
+
+        foreach ($fields as $f) {
+            if (!($f['required'] ?? false)) {
+                $unset = max(0, $totalFinal - ($answeredNonNull[$f['id']] ?? 0));
+                $fieldCounts[$f['id']]['unset'] = $unset;
+            }
+        }
+
+        return [
+            'status' => 'ok',
+            'activity' => [
+                'id' => (int) $activity->id,
+                'name' => (string) $activity->name,
+            ],
+            'fields' => $fields,
+            'overview' => [
+                'totalFinal' => $totalFinal,
+                'paid' => $paidCount,
+                'fieldCounts' => (object) $fieldCounts,
+            ],
+            'votersByCode' => (object) $votersByCode,
+        ];
+    }
 }

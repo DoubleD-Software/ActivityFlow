@@ -75,6 +75,9 @@ window.excelUpload = function ($wire) {
 
         selectedClasses: [], maxPriorities: 2, // CHANGEME priorities; for aggregated export
 
+        // Activity export (per-activity)
+        activities: [], selectedActivityId: null,
+
         async handleFileChange(e) {
             const file = e.target.files?.[0]
             if (!file) return
@@ -284,6 +287,101 @@ window.excelUpload = function ($wire) {
             XLSX.writeFile(workbook, `export_${formatted}.xlsx`);
         },
 
+        async exportActivityExcel() {
+            const activityId = this.selectedActivityId ? parseInt(this.selectedActivityId) : null;
+            if (!activityId || Number.isNaN(activityId)) {
+                alert('Please select an activity.');
+                return;
+            }
+
+            const res = await $wire.getActivityExportData(activityId);
+            if (!res || res.status !== 'ok' || !res.activity) {
+                alert('Unexpected response from server while preparing activity export.');
+                return;
+            }
+
+            const activity = res.activity;
+            const fields = Array.isArray(res.fields) ? res.fields : [];
+            const overview = res.overview || { totalFinal: 0, paid: 0, fieldCounts: {} };
+            const fieldCounts = overview.fieldCounts || {};
+            const votersByCode = res.votersByCode || {};
+
+            const headerTop = ['', '', ''];
+            const headerBottom = ['Activity', 'Total', 'Paid'];
+            for (const f of fields) {
+                const opts = Array.isArray(f.options) ? f.options : [];
+                if (opts.length > 0) {
+                    headerTop.push(f.label, ...Array(opts.length - 1).fill(''));
+                    headerBottom.push(...opts.map(o => o.label ?? ''));
+                    if (!f.required) {
+                        headerTop.push('');
+                        headerBottom.push('None selected');
+                    }
+                }
+            }
+            const overviewRows = [headerTop, headerBottom];
+            const line = [activity.name ?? '', overview.totalFinal ?? 0, overview.paid ?? 0];
+            for (const f of fields) {
+                const fc = fieldCounts[f.id] || { options: {}, unset: 0 };
+                const opts = Array.isArray(f.options) ? f.options : [];
+                for (const o of opts) {
+                    const idx = typeof o.index === 'number' ? o.index : parseInt(o.index);
+                    line.push((fc.options && fc.options[idx]) ? fc.options[idx] : 0);
+                }
+                if (!f.required) {
+                    line.push(fc.unset ?? 0);
+                }
+            }
+            overviewRows.push(line);
+
+            const localByCode = new Map(this.localVoters.map(v => [v.code, v]));
+            const codes = Object.keys(votersByCode);
+            const students = codes.map(code => {
+                const info = votersByCode[code] || {};
+                const local = localByCode.get(code) || {};
+                return {
+                    code,
+                    name: local.name || '',
+                    class: local.class || '',
+                    paid: !!info.paid,
+                    answers: info.answers || {},
+                };
+            });
+
+            students.sort((a, b) => {
+                if (a.paid !== b.paid) return a.paid ? -1 : 1; // paid first
+                const cCmp = (a.class || '').localeCompare(b.class || '');
+                if (cCmp !== 0) return cCmp;
+                const nCmp = (a.name || '').localeCompare(b.name || '');
+                if (nCmp !== 0) return nCmp;
+                return (a.code || '').localeCompare(b.code || '');
+            });
+
+            const voterHeader = ['Code', 'Name', 'Class', 'Paid'];
+            for (const f of fields) voterHeader.push(f.label);
+            const voterRows = [voterHeader];
+            for (const s of students) {
+                const row = [s.code, s.name, s.class, s.paid ? 'Yes' : 'No'];
+                for (const f of fields) {
+                    const ans = s.answers ? s.answers[f.id] : null;
+                    row.push(ans && ans.label ? ans.label : '');
+                }
+                voterRows.push(row);
+            }
+
+            const wsOverview = XLSX.utils.aoa_to_sheet(overviewRows);
+            const wsVoters = XLSX.utils.aoa_to_sheet(voterRows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, wsOverview, 'Activity');
+            XLSX.utils.book_append_sheet(wb, wsVoters, 'Voters');
+
+            const now = new Date();
+            const pad = (n) => n.toString().padStart(2, '0');
+            const formatted = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+            const safeName = (activity.name || 'activity').replace(/[^A-Za-z0-9_-]+/g, '_');
+            XLSX.writeFile(wb, `activity_export_${safeName}_${formatted}.xlsx`);
+        },
+
         async init() {
             $typst.setCompilerInitOptions({
                 getModule: () => compilerWasmUrl,
@@ -324,6 +422,16 @@ window.excelUpload = function ($wire) {
             }
 
             this.updateClassOptions();
+
+            // Load activities list for per-activity export
+            try {
+                const acts = await $wire.getActivitiesList();
+                const list = Array.isArray(acts?.activities) ? acts.activities : [];
+                this.activities = list;
+                if (list.length && !this.selectedActivityId) {
+                    this.selectedActivityId = list[0].id;
+                }
+            } catch (_) {}
         },
 
         updateLocalStorage() {

@@ -73,7 +73,7 @@ window.excelUpload = function ($wire) {
 
         classOptions: [], selectedClass: '__all', // for PDF export
 
-        statsSelectedClass: '__all', statsPaid: null, statsVoted: null, statsTotal: null, statsLoading: false, statsReady: false, // for class stats
+        selectedClasses: [], maxPriorities: 2, // CHANGEME priorities; for aggregated export
 
         async handleFileChange(e) {
             const file = e.target.files?.[0]
@@ -144,82 +144,6 @@ window.excelUpload = function ($wire) {
                 .map(v => v.code);
         },
 
-        async handleStats() {
-            if (!this.localVoters.length) {
-                alert('No voters in local storage. Import or generate first.');
-                return;
-            }
-
-            this.statsReady = false;
-
-            if (!this.statsSelectedClass) {
-                return;
-            }
-
-            if (this.statsSelectedClass === '__all') {
-                await this.exportClassStatsExcel();
-            } else {
-                await this.fetchSingleClassStats(this.statsSelectedClass);
-            }
-        },
-
-        async fetchSingleClassStats(cls) {
-            const codes = this.codesForClass(cls);
-
-            this.statsLoading = true;
-            this.statsTotal = codes.length;
-
-            if (!codes.length) {
-                this.statsPaid = 0;
-                this.statsVoted = 0;
-                this.statsLoading = false;
-                this.statsReady = true;
-                return;
-            }
-
-            const res = await $wire.getClassStats(codes);
-
-            if (res && res.status === 'ok') {
-                this.statsPaid = res.paid ?? 0;
-                this.statsVoted = res.voted ?? 0;
-            } else {
-                this.statsPaid = 0;
-                this.statsVoted = 0;
-                alert('Unexpected response from server while loading statistics.');
-            }
-
-            this.statsLoading = false;
-            this.statsReady = true;
-        },
-
-        async exportClassStatsExcel() {
-            this.statsLoading = true;
-
-            const rows = [['Class', 'Voted', 'Paid', 'Total']];
-
-            for (const cls of this.classOptions) {
-                const codes = this.codesForClass(cls);
-                if (!codes.length) continue;
-                const res = await $wire.getClassStats(codes);
-                const voted = res && res.status === 'ok' ? (res.voted ?? 0) : 0;
-                const paid = res && res.status === 'ok' ? (res.paid ?? 0) : 0;
-                const total = codes.length;
-                rows.push([cls, voted, paid, total]);
-            }
-
-            const worksheet = XLSX.utils.aoa_to_sheet(rows);
-            const workbook = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(workbook, worksheet, 'Class stats');
-
-            const now = new Date();
-            const pad = (n) => n.toString().padStart(2, '0');
-            const formatted = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
-
-            XLSX.writeFile(workbook, `class_stats_${formatted}.xlsx`);
-
-            this.statsLoading = false;
-        },
-
         async exportExcel() {
             const data = [
                 ["Code", "Name", "Class"],
@@ -241,81 +165,123 @@ window.excelUpload = function ($wire) {
             XLSX.writeFile(workbook, `voters_${formatted}.xlsx`)
         },
 
-        async exportExcelWithVoted() {
+        async exportAggregatedExcel() {
             if (!this.localVoters.length) {
                 alert('No voters in local storage. Import or generate first.');
                 return;
             }
 
-            let targetVoters;
-            if (this.statsSelectedClass === '__all') {
-                targetVoters = this.localVoters;
-            } else {
-                const cls = this.statsSelectedClass || 'Unknown';
-                targetVoters = this.localVoters.filter(v => (v.class || 'Unknown') === cls);
-            }
+            const classes = (Array.isArray(this.selectedClasses) && this.selectedClasses.length)
+                ? this.selectedClasses
+                : this.classOptions;
 
-            if (!targetVoters.length) {
-                alert('No voters found for the selected class.');
+            if (!classes.length) {
+                alert('No classes to export.');
                 return;
             }
 
-            const codes = targetVoters.map(v => v.code).filter(Boolean);
+            const buckets = classes.map((cls, idx) => ({ // anonymize classes
+                classId: String(idx),
+                codes: this.codesForClass(cls),
+            })).filter(b => b.codes && b.codes.length);
 
-            const res = await $wire.getVotedStates(codes);
+            if (!buckets.length) {
+                alert('No voters found for the selected classes.');
+                return;
+            }
+
+            const res = await $wire.getExportData(buckets, this.maxPriorities);
             if (!res || res.status !== 'ok') {
-                alert('Unexpected response from server while loading voted states.');
+                alert('Unexpected response from server while preparing export.');
                 return;
             }
 
-            const votedByCode = res.votedByCode ?? {};
+            const activities = res.activities || [];
+            const priCount = res.maxPriorities || this.maxPriorities || 2;
+            const votersByCode = res.votersByCode || {};
+            const classIdToName = new Map(classes.map((cls, idx) => [String(idx), cls]));
+            const headerTop = ['', '', '', ''];
+            const headerBottom = ['Name', 'Total', 'Voted', 'Paid'];
 
+            if (activities.length > 0) {
+                headerTop.push('Final Activity', ...Array(activities.length - 1).fill(''));
+                headerBottom.push(...activities);
+            }
+
+            for (let p = 1; p <= priCount; p++) {
+                if (activities.length > 0) {
+                    headerTop.push(`Priority ${p}`, ...Array(activities.length - 1).fill(''));
+                    headerBottom.push(...activities);
+                }
+            }
+
+            const classesRows = [headerTop, headerBottom];
+            for (const row of res.classesRows || []) {
+                const displayName = classIdToName.get(String(row.classId)) ?? String(row.classId);
+                const line = [displayName, row.total, row.voted, row.paid];
+                for (const act of activities) line.push((row.final && row.final[act]) ?? 0);
+                for (let p = 0; p < priCount; p++) {
+                    const grp = (row.priorities && row.priorities[p]) || {};
+                    for (const act of activities) line.push(grp[act] ?? 0);
+                }
+                classesRows.push(line);
+            }
+
+            classesRows.push([]);
+            const t = res.totalRow;
+            if (t) {
+                const totalLine = ['Total', t.total, t.voted, t.paid];
+                for (const act of activities) totalLine.push((t.final && t.final[act]) ?? 0);
+                for (let p = 0; p < priCount; p++) {
+                    const grp = (t.priorities && t.priorities[p]) || {};
+                    for (const act of activities) totalLine.push(grp[act] ?? 0);
+                }
+                classesRows.push(totalLine);
+            }
+
+            const votersHeader = ['Code', 'Name', 'Class', 'Voted', 'Paid', 'Final Activity'];
+            for (let p = 1; p <= priCount; p++) votersHeader.push(`Priority ${p}`);
+            const votersRows = [votersHeader];
+            const classesSet = new Set(classes);
+            const targetVoters = this.localVoters.filter(v => classesSet.has(v.class || ''));
             const sortedVoters = [...targetVoters].sort((a, b) => {
-                const aVoted = votedByCode[a.code] ? 1 : 0;
-                const bVoted = votedByCode[b.code] ? 1 : 0;
-
-                // voted first (1), not voted last (0)
+                const aInfo = votersByCode[a.code] || {};
+                const bInfo = votersByCode[b.code] || {};
+                const aVoted = aInfo.voted ? 1 : 0;
+                const bVoted = bInfo.voted ? 1 : 0;
                 if (aVoted !== bVoted) return bVoted - aVoted;
-
-                // stable-ish tie-breakers (optional but nice)
-                const aClass = (a.class ?? '').toString();
-                const bClass = (b.class ?? '').toString();
-                const classCmp = aClass.localeCompare(bClass);
-                if (classCmp !== 0) return classCmp;
-
-                const aName = (a.name ?? '').toString();
-                const bName = (b.name ?? '').toString();
-                const nameCmp = aName.localeCompare(bName);
-                if (nameCmp !== 0) return nameCmp;
-
-                const aCode = (a.code ?? '').toString();
-                const bCode = (b.code ?? '').toString();
-                return aCode.localeCompare(bCode);
+                const cCmp = (a.class || '').localeCompare(b.class || '');
+                if (cCmp !== 0) return cCmp;
+                const nCmp = (a.name || '').localeCompare(b.name || '');
+                if (nCmp !== 0) return nCmp;
+                return (a.code || '').localeCompare(b.code || '');
             });
 
-            const rows = [
-                ["Code", "Name", "Class", "Voted?"],
-                ...sortedVoters.map(v => [
+            for (const v of sortedVoters) {
+                const info = votersByCode[v.code] || {};
+                const line = [
                     v.code ?? '',
                     v.name ?? '',
                     v.class ?? '',
-                    votedByCode[v.code] ? 'Yes' : 'No',
-                ]),
-            ];
+                    info.voted ? 'Yes' : 'No',
+                    info.paid ? 'Yes' : 'No',
+                    info.final ?? '',
+                ];
+                const ps = Array.isArray(info.priorities) ? info.priorities : [];
+                for (let p = 0; p < priCount; p++) line.push(ps[p] ?? '');
+                votersRows.push(line);
+            }
 
-            const worksheet = XLSX.utils.aoa_to_sheet(rows);
+            const worksheetClasses = XLSX.utils.aoa_to_sheet(classesRows);
+            const worksheetVoters = XLSX.utils.aoa_to_sheet(votersRows);
             const workbook = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(workbook, worksheet, "Voted state");
+            XLSX.utils.book_append_sheet(workbook, worksheetClasses, 'Classes');
+            XLSX.utils.book_append_sheet(workbook, worksheetVoters, 'Voters');
+            const now = new Date();
+            const pad = (n) => n.toString().padStart(2, '0');
+            const formatted = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
 
-            const now = new Date()
-            const pad = (n) => n.toString().padStart(2, '0')
-            const formatted = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`
-
-            const suffix = this.selectedClass === '__all'
-                ? 'all'
-                : (this.selectedClass || 'Unknown').toString().replace(/[^A-Za-z0-9_-]+/g, '_');
-
-            XLSX.writeFile(workbook, `voters_voted_${suffix}_${formatted}.xlsx`)
+            XLSX.writeFile(workbook, `export_${formatted}.xlsx`);
         },
 
         async init() {

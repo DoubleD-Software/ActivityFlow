@@ -106,52 +106,27 @@
         <section class="space-y-4 border-b pb-4">
             <h2 class="font-bold text-lg">Class statistics</h2>
             <template x-if="!localCount">
-                <p class="text-sm text-gray-600">
+                <p class="text-sm">
                     No local mappings found. Please generate or load mappings first in the sections above.
                 </p>
             </template>
             <template x-if="localCount">
                 <div class="space-y-3">
-                    <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-3 mt-2">
                         <label class="flex items-center gap-2">
-                            <span>Select class:</span>
-                            <select x-model="statsSelectedClass" class="fi-select min-w-40 border rounded px-2 py-1">
+                            <span>Select classes:</span>
+                            <select x-model="selectedClasses" multiple class="fi-select min-w-60 border rounded px-2 py-1">
                                 <template x-for="cls in classOptions" :key="cls">
                                     <option :value="cls" x-text="cls"></option>
                                 </template>
-                                <option value="__all">All (Excel)</option>
                             </select>
                         </label>
-                        <button type="button" class="fi-btn fi-btn-primary" @click="handleStats">
-                            <span x-show="!statsLoading">Show statistics</span>
-                            <span x-show="statsLoading">Loading…</span>
+                        <button type="button" class="fi-btn fi-btn-primary" @click="exportAggregatedExcel" x-show="localCount > 0">
+                            Export selected
                         </button>
-                        <button
-                            type="button"
-                            class="fi-btn fi-btn-secondary"
-                            @click="exportExcelWithVoted"
-                            x-show="localCount > 0"
-                        >
-                            Export voted status
+                        <button type="button" class="fi-btn fi-btn-secondary" @click="selectedClasses = [...classOptions]; exportAggregatedExcel()" x-show="localCount > 0">
+                            Export all
                         </button>
-                    </div>
-                    <div class="text-sm space-y-1" x-show="statsReady && statsSelectedClass !== '__all_excel' && !statsLoading">
-                        <p>
-                            <strong>Class:</strong>
-                            <span x-text="statsSelectedClass"></span>
-                        </p>
-                        <p>
-                            <strong>Total in class:</strong>
-                            <span x-text="statsTotal ?? 0"></span>
-                        </p>
-                        <p>
-                            <strong>Voted:</strong>
-                            <span x-text="statsVoted ?? 0"></span>
-                        </p>
-                        <p>
-                            <strong>Paid:</strong>
-                            <span x-text="statsPaid ?? 0"></span>
-                        </p>
                     </div>
                 </div>
             </template>

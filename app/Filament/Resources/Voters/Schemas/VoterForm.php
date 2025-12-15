@@ -171,10 +171,14 @@ class VoterForm
                                         if (!$field || $field->type !== ActivityFieldType::Select->value) {
                                             return null;
                                         }
-                                        $parts = explode(';', (string) $field->options);
+                                        // Trim wrapping quotes from options string like "Hello;0;No Hello;5"
+                                        $optionsRaw = trim((string) $field->options, " \t\n\r\0\x0B\"'");
+                                        $parts = explode(';', $optionsRaw);
                                         $idx = (int) $state;
                                         $label = $parts[$idx * 2] ?? null;
                                         $modifier = $parts[$idx * 2 + 1] ?? null;
+                                        $label = $label !== null ? trim((string) $label, " \t\n\r\0\x0B\"'") : null;
+                                        $modifier = $modifier !== null ? trim((string) $modifier, " \t\n\r\0\x0B\"'") : null;
                                         return json_encode([
                                             'index' => $idx,
                                             'label' => $label,

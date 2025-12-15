@@ -353,13 +353,15 @@ class DataManagement extends Page
         $fieldIds = [];
         foreach ($fieldRows as $fr) {
             $opts = [];
-            $parts = explode(';', (string) ($fr->options ?? ''));
+            $optionsRaw = trim((string) ($fr->options ?? ''), " \t\n\r\0\x0B\"'"); // trim from DB
+            $parts = explode(';', $optionsRaw);
             for ($i = 0; $i < count($parts); $i += 2) {
                 $label = $parts[$i] ?? null;
                 if ($label === null) continue;
+                $label = trim($label, " \t\n\r\0\x0B\"'");
                 $opts[] = [
                     'index' => (int) ($i / 2),
-                    'label' => (string) $label,
+                    'label' => $label,
                 ];
             }
             $fields[] = [

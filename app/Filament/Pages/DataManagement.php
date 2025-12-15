@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\ActivityFieldType;
 use App\Settings\GeneralSettings;
 use App\Settings\RepresentativeSettings;
 use Filament\Actions\Action;
@@ -10,6 +11,7 @@ use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use stdClass;
 
 class DataManagement extends Page
 {
@@ -146,7 +148,7 @@ class DataManagement extends Page
                 'activities' => [],
                 'classesRows' => [], // [{ classId, total, voted, paid, final, priorities }]
                 'totalRow' => null, // { total, voted, paid, final, priorities }
-                'votersByCode' => new \stdClass(), // { code: { voted, paid, final, priorities[] } }
+                'votersByCode' => new stdClass(), // { code: { voted, paid, final, priorities[] } }
                 'classesOrder' => [],
                 'maxPriorities' => $maxPriorities,
             ];
@@ -323,9 +325,9 @@ class DataManagement extends Page
                 'overview' => [
                     'totalFinal' => 0,
                     'paid' => 0,
-                    'fieldCounts' => new \stdClass(),
+                    'fieldCounts' => new stdClass(),
                 ],
-                'votersByCode' => new \stdClass(),
+                'votersByCode' => new stdClass(),
             ];
         }
         $finalRows = DB::table('voters')
@@ -345,7 +347,7 @@ class DataManagement extends Page
 
         $fieldRows = DB::table('activity_fields')
             ->where('activity_id', $activityId)
-            ->where('type', \App\Enums\ActivityFieldType::Select->value)
+            ->where('type', ActivityFieldType::Select->value)
             ->select('id', 'label', 'required', 'options')
             ->orderBy('id')
             ->get();

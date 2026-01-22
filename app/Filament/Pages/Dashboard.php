@@ -2,10 +2,10 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Widgets\ActivityStatsChart;
+use App\Filament\Widgets\FinalDistributionChart;
 use App\Filament\Widgets\StatsOverview;
 use App\Filament\Widgets\VoterStatsChart;
-use App\Filament\Widgets\ActivityStatsChart;
-use App\Models\VoterPriority;
 use Filament\Pages\Dashboard as BaseDashboard;
 
 class Dashboard extends BaseDashboard
@@ -15,7 +15,8 @@ class Dashboard extends BaseDashboard
         return [
             StatsOverview::make(),
             VoterStatsChart::make(),
-            ...collect([0, 1])
+            FinalDistributionChart::make(),
+            ...collect([0, 1]) // TODO use priorities count
                 ->map(fn (int $priority) => ActivityStatsChart::make([
                     'priority' => $priority,
                 ]))

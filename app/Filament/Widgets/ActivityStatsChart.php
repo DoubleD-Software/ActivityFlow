@@ -2,8 +2,8 @@
 
 namespace App\Filament\Widgets;
 
-use App\Models\VoterPriority;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Facades\DB;
 
 class ActivityStatsChart extends ChartWidget
 {
@@ -18,21 +18,22 @@ class ActivityStatsChart extends ChartWidget
 
     protected function getData(): array
     {
-        $items = VoterPriority::query()
-            ->where('priority', $this->priority)
-            ->with('activity:id,name')
+        $rows = DB::table('voter_priorities')
+            ->join('voters', 'voters.id', '=', 'voter_priorities.voter_id')
+            ->join('activities', 'activities.id', '=', 'voter_priorities.activity_id')
+            ->where('voter_priorities.priority', $this->priority)
+            ->whereNotNull('voters.voted_at')
+            ->select('activities.id', 'activities.name', DB::raw('count(*) as cnt'))
+            ->groupBy('activities.id', 'activities.name')
+            ->orderBy('activities.name')
             ->get();
-        $grouped = $items
-            ->groupBy(fn ($vp) => $vp->activity->name)
-            ->map(fn ($group) => $group->count());
-        $activityIds = $items
-            ->groupBy(fn ($vp) => $vp->activity->name)
-            ->map(fn ($group) => $group->first()->activity->id);
-        $labels = $grouped->keys()->all();
-        $data = $grouped->values()->all();
-        $colors = collect($activityIds)->map(
-            fn ($id) => $this->colorForId($id)
-        )->values()->all();
+
+        $labels = $rows->pluck('name')->all();
+        $data = $rows->pluck('cnt')->map(fn ($v) => (int) $v)->all();
+        $colors = $rows->pluck('id')->map(
+            fn ($id) => $this->colorForId((int) $id)
+        )->all();
+
         return [
             'datasets' => [[
                 'data' => $data,

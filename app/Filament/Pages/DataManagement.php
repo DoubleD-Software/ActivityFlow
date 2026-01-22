@@ -83,6 +83,13 @@ class DataManagement extends Page
                 ->modalSubmitActionLabel('Yes, reset distributions')
                 ->action(function (): void {
                     DB::table('voters')->update(['priority_id' => null]);
+                    DB::table('voter_priorities')
+                        ->whereIn('voter_id', function ($query) {
+                            $query->select('id')
+                                ->from('voters')
+                                ->whereNull('voted_at');
+                        })
+                        ->delete();
                     Notification::make()->title('All distributions reset')->success()->send();
                 }),
             Action::make('resetAllVotes')

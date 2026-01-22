@@ -583,20 +583,21 @@ class DataManagement extends Page
             ];
         }
 
+        $fallbackFieldDefaults = $this->getFallbackFieldDefaults($fallbackActivityId);
         $assigned = 0;
         $failedCodes = [];
         DB::transaction(function () use ($earlyVoterIds, $lateVoterIds, $noVoteVoterIds, $fallbackActivityId, $activityCaps,
-            &$activityCounts, &$prioritiesByVoter, $voterCodes, &$assigned, &$failedCodes
+            &$activityCounts, &$prioritiesByVoter, $voterCodes, $fallbackFieldDefaults, &$assigned, &$failedCodes
         ): void {
             $this->assignVotersByPriority($earlyVoterIds, true, $fallbackActivityId, $activityCounts,
-                $activityCaps, $prioritiesByVoter, $voterCodes, $assigned, $failedCodes
+                $activityCaps, $prioritiesByVoter, $voterCodes, $fallbackFieldDefaults, $assigned, $failedCodes
             );
             $this->assignVotersByPriority($lateVoterIds, true, $fallbackActivityId, $activityCounts,
-                $activityCaps, $prioritiesByVoter, $voterCodes, $assigned, $failedCodes
+                $activityCaps, $prioritiesByVoter, $voterCodes, $fallbackFieldDefaults, $assigned, $failedCodes
             );
             $this->assignVotersByPriority(
                 $noVoteVoterIds, false, $fallbackActivityId, $activityCounts, $activityCaps,
-                $prioritiesByVoter, $voterCodes, $assigned, $failedCodes
+                $prioritiesByVoter, $voterCodes, $fallbackFieldDefaults, $assigned, $failedCodes
             );
         });
 
@@ -611,7 +612,7 @@ class DataManagement extends Page
 
     private function assignVotersByPriority(array $voterIds, bool $usePriorities, int $fallbackActivityId,
         array &$activityCounts, array $activityCaps, array &$prioritiesByVoter, array $voterCodes,
-        int &$assigned, array &$failedCodes
+        array $fallbackFieldDefaults, int &$assigned, array &$failedCodes
     ): void {
         foreach ($voterIds as $voterId) {
             $voterId = (int) $voterId;
@@ -633,7 +634,8 @@ class DataManagement extends Page
                     $selectedPriorityId = $this->getOrCreateFallbackPriorityId(
                         $voterId,
                         $fallbackActivityId,
-                        $prioritiesByVoter
+                        $prioritiesByVoter,
+                        $fallbackFieldDefaults
                     );
                     if ($selectedPriorityId) {
                         $activityCounts[$fallbackActivityId] = ($activityCounts[$fallbackActivityId] ?? 0) + 1;
@@ -667,7 +669,8 @@ class DataManagement extends Page
     private function getOrCreateFallbackPriorityId(
         int $voterId,
         int $fallbackActivityId,
-        array &$prioritiesByVoter
+        array &$prioritiesByVoter,
+        array $fallbackFieldDefaults
     ): ?int {
         $current = $prioritiesByVoter[$voterId] ?? [];
         foreach ($current as $priority) {
@@ -690,6 +693,9 @@ class DataManagement extends Page
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+        if (!empty($fallbackFieldDefaults)) {
+            $this->createFallbackFieldDefaults($newId, $fallbackFieldDefaults);
+        }
 
         $prioritiesByVoter[$voterId][] = [
             'id' => $newId,
@@ -698,5 +704,64 @@ class DataManagement extends Page
         ];
 
         return $newId;
+    }
+
+    private function getFallbackFieldDefaults(int $activityId): array
+    {
+        $fields = DB::table('activity_fields')
+            ->where('activity_id', $activityId)
+            ->where('type', ActivityFieldType::Select->value)
+            ->whereNotNull('default_value')
+            ->select('id', 'options', 'default_value')
+            ->get();
+
+        $defaults = [];
+        foreach ($fields as $field) {
+            $defaultLabel = trim((string) $field->default_value);
+            if ($defaultLabel === '') {
+                continue;
+            }
+            $optionsRaw = trim((string) ($field->options ?? ''), " \t\n\r\0\x0B\"'");
+            $parts = $optionsRaw === '' ? [] : explode(';', $optionsRaw);
+            for ($i = 0; $i < count($parts); $i += 2) {
+                $label = $parts[$i] ?? null;
+                if ($label === null) {
+                    continue;
+                }
+                $label = trim((string) $label, " \t\n\r\0\x0B\"'");
+                if ($label === $defaultLabel) {
+                    $defaults[(int) $field->id] = [
+                        'index' => (int) ($i / 2),
+                        'label' => $label,
+                    ];
+                    break;
+                }
+            }
+        }
+
+        return $defaults;
+    }
+
+    private function createFallbackFieldDefaults(int $priorityId, array $defaults): void
+    {
+        if (empty($defaults)) {
+            return;
+        }
+        $rows = [];
+        foreach ($defaults as $fieldId => $payload) {
+            $rows[] = [
+                'priority_id' => $priorityId,
+                'activity_field_id' => (int) $fieldId,
+                'value' => json_encode([
+                    'index' => (int) $payload['index'],
+                    'label' => (string) $payload['label'],
+                ]),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+        }
+        if (!empty($rows)) {
+            DB::table('voter_activity_fields')->insert($rows);
+        }
     }
 }

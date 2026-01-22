@@ -72,6 +72,22 @@ class DataManagement extends Page
                         ->success()
                         ->send();
                 }),
+            Action::make('resetAllDistributions')
+                ->label('Reset all distributions')
+                ->icon('heroicon-m-arrow-path')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->modalHeading('Reset all distributions?')
+                ->modalDescription('This will clear all final activity assignments for every voter. This cannot be undone.
+                    It isn\'t as destructive as deleting all codes, you can redistribute again afterwards.')
+                ->modalSubmitActionLabel('Yes, reset distributions')
+                ->action(function (): void {
+                    DB::table('voters')->update(['priority_id' => null]);
+                    Notification::make()
+                        ->title('All distributions reset')
+                        ->success()
+                        ->send();
+                }),
         ];
     }
 

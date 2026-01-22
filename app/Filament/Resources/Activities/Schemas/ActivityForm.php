@@ -56,13 +56,17 @@ class ActivityForm
                             ->required(),
                         TextInput::make('price_modifier')
                             ->numeric()
-                            ->prefix('$')
+                            ->suffix('€')
                             ->visible(fn($get) => $get('type') !== ActivityFieldType::Select->value),
                         TextInput::make('options')
-                            ->label('Select Options (value,modifier;value,modifier...)')
-                            ->placeholder('By Train,2;By Plane,55')
+                            ->label('Select options')
+                            ->placeholder('By Train;2;By Plane;55')
                             ->required()
+                            ->helperText('(value;modifier;value;modifier...)')
                             ->visible(fn($get) => $get('type') === ActivityFieldType::Select->value),
+                        TextInput::make('default_value')
+                            ->label('Default value')
+                            ->helperText('Use the value part from the options for select type fields.'),
                         Toggle::make('required'),
                     ])
                     ->columnSpan('full')

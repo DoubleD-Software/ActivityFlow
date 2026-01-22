@@ -11,6 +11,7 @@ class ActivityField extends Model
         'label',
         'type',
         'options',
+        'default_value',
         'required',
     ];
 

@@ -96,12 +96,21 @@
                 <button
                     type="button"
                     class="fi-btn fi-btn-primary"
-                    @click="generatePhase1Pdfs"
+                    @click="generatePhasePdfs(false)"
                     x-show="localCount > 0"
                 >
-                    Generate PDFs
+                    Generate Phase 1 PDFs
+                </button>
+                <button
+                    type="button"
+                    class="fi-btn fi-btn-secondary"
+                    @click="generatePhasePdfs(true)"
+                    x-show="localCount > 0"
+                >
+                    Generate Phase 2 PDFs
                 </button>
             </div>
+            <p x-show="pdfError" class="text-warning-600" x-text="pdfError"></p>
         </section>
         <section class="space-y-4 border-b pb-4">
             <h2 class="font-bold text-lg">Class statistics</h2>

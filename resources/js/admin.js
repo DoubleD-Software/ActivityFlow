@@ -4,6 +4,7 @@ import compilerWasmUrl from '@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_w
 import rendererWasmUrl from '@myriaddreamin/typst-ts-renderer/pkg/typst_ts_renderer_bg.wasm?url';
 import { PDFDocument } from 'pdf-lib';
 import QRCode from 'qrcode';
+import JsBarcode from 'jsbarcode';
 import {loadFonts} from "@myriaddreamin/typst.ts";
 import {disableDefaultFontAssets} from "@myriaddreamin/typst.ts/options.init";
 
@@ -79,12 +80,12 @@ window.excelUpload = function ($wire) {
 
         localVoters: [], localCount: 0, validityStatus: '', missingOnServer: [], extraOnServer: [], // for import
 
-        classOptions: [], selectedClass: '__all', // for PDF export
+        classOptions: [], selectedClass: '__all', pdfError: '', // for PDF export
 
-        selectedClasses: [], maxPriorities: 2, // CHANGEME priorities; for aggregated export
+        selectedClasses: [], maxPriorities: 2, // TODO priorities; for aggregated export
 
-        activities: [], selectedActivityId: null, fallbackActivityId: null, // Activity export + distribution
-        distributionStatus: '', distributionError: '', distributionFailedCodes: [],
+        activities: [], selectedActivityId: null, // Activity export
+        distributionStatus: '', distributionError: '', distributionFailedCodes: [], fallbackActivityId: null, // distribution
 
         async handleFileChange(e) {
             const file = e.target.files?.[0]
@@ -569,19 +570,26 @@ window.excelUpload = function ($wire) {
             this.extraOnServer = [];
         },
 
-        async generatePhase1Pdfs() {
+        async generatePhasePdfs(isPhase2) {
             if (!this.localVoters.length) {
                 alert('No voters in local storage. Import or generate first.');
                 return;
             }
 
-            const template = await $wire.getPhase1Template();
+            this.pdfError = '';
+
+            const template = isPhase2
+                ? await $wire.getPhase2Template()
+                : await $wire.getPhase1Template();
             const qrPath = await $wire.getQRPath();
             const phase1End = await $wire.getPhase1End();
+            const phase2End = isPhase2 ? await $wire.getPhase2End() : '';
             const representativeEmail = await $wire.getRepresentativeEmail();
+            const bank = isPhase2 ? await $wire.getBankDetails() : { iban: '', bic: '', account_holder: '' };
 
             if (!template) {
-                alert('Phase 1 template not configured on server.');
+                const label = isPhase2 ? 'Phase 2' : 'Phase 1';
+                alert(`${label} template not configured on server.`);
                 return;
             }
 
@@ -596,9 +604,7 @@ window.excelUpload = function ($wire) {
             if (this.selectedClass === '__all') {
                 targetClasses = Object.keys(byClass);
             } else {
-                targetClasses = byClass[this.selectedClass]
-                    ? [this.selectedClass]
-                    : [];
+                targetClasses = byClass[this.selectedClass] ? [this.selectedClass] : [];
             }
 
             if (!targetClasses.length) {
@@ -606,23 +612,55 @@ window.excelUpload = function ($wire) {
                 return;
             }
 
+            let phase2Data = {};
+            if (isPhase2) {
+                const targetCodes = targetClasses.flatMap(cls => (byClass[cls] ?? []).map(v => v.code));
+                const res = await $wire.getPhase2PdfData(targetCodes);
+                if (!res || res.status !== 'ok') {
+                    this.pdfError = 'Unexpected response from server while preparing phase 2 PDFs.';
+                    return;
+                }
+                phase2Data = res.data ?? {};
+                if (!Object.keys(phase2Data).length) {
+                    this.pdfError = 'No final priorities found for the selected class(es). Please run distribution first.';
+                    return;
+                }
+            }
+
             for (const cls of targetClasses) {
                 const people = byClass[cls];
+                const targetPeople = isPhase2
+                    ? people.filter(p => phase2Data[p.code])
+                    : people;
                 const pdfBuffers = [];
 
-                for (const person of people) {
+                for (const person of targetPeople) {
                     const code = person.code ?? '';
                     const svg = await QRCode.toString(qrPath + code, { type: 'svg', errorCorrectionLevel: 'M' });
+                    const barcodeSvg = this.generateBarcodeSvg(code);
+                    const activityInfo = isPhase2 ? phase2Data[code]?.activity ?? {} : {};
+                    const price = isPhase2 ? (phase2Data[code]?.price ?? '') : '';
+                    const payQrSvg = isPhase2 ? await this.generateSepaQrSvg(bank.iban, bank.bic, bank.account_holder, price, code) : '';
 
-                    const typstSource = template
-                        .replace(/{{\s*qr\s*}}/g, "bytes(\"" + svg.toString().replace(/"/g, '\\"')
-                            .replace(/(\r\n|\n|\r)/gm, "") + "\")")
-                        .replace(/{{\s*end\s*}}/g, phase1End ?? '')
-                        .replace(/{{\s*email\s*}}/g, representativeEmail.toString().trim().replace(/@/g, '\\@')
-                            ?? '')
+                    let typstSource = template
+                        .replace(/{{\s*qr\s*}}/g, this.svgToTypstBytes(svg))
+                        .replace(/{{\s*id_barcode\s*}}/g, this.svgToTypstBytes(barcodeSvg))
+                        .replace(/{{\s*end\s*}}/g, isPhase2 ? (phase2End ?? '') : (phase1End ?? ''))
+                        .replace(/{{\s*pay_end\s*}}/g, phase1End ?? '')
+                        .replace(/{{\s*email\s*}}/g, representativeEmail.toString().trim().replace(/@/g, '\\@') ?? '')
                         .replace(/{{\s*name\s*}}/g, person.name ?? '')
                         .replace(/{{\s*class\s*}}/g, person.class ?? '')
                         .replace(/{{\s*code\s*}}/g, person.code ?? '');
+                    if (isPhase2) {
+                        typstSource = typstSource
+                            .replace(/{{\s*iban\s*}}/g, bank.iban ?? '')
+                            .replace(/{{\s*bic\s*}}/g, bank.bic ?? '')
+                            .replace(/{{\s*account_holder\s*}}/g, bank.account_holder ?? '')
+                            .replace(/{{\s*description\s*}}/g, activityInfo.description ?? '')
+                            .replace(/{{\s*terms\s*}}/g, activityInfo.terms ?? '')
+                            .replace(/{{\s*price\s*}}/g, price !== '' ? String(price) : '')
+                            .replace(/{{\s*pay_qr\s*}}/g, this.svgToTypstBytes(payQrSvg))
+                    }
 
                     const pdfData = await $typst.pdf({ mainContent: typstSource });
                     pdfBuffers.push(pdfData);
@@ -642,10 +680,49 @@ window.excelUpload = function ($wire) {
                 const safeClass = (cls || 'Unknown').replace(/[^A-Za-z0-9_-]+/g, '_');
                 const a = document.createElement('a');
                 a.href = URL.createObjectURL(blob);
-                a.download = `phase1_${safeClass}.pdf`;
+                a.download = `${isPhase2 ? 'phase2' : 'phase1'}_${safeClass}.pdf`;
                 a.click();
                 URL.revokeObjectURL(a.href);
             }
+        },
+
+        async generateSepaQrSvg(iban, bic, holder, amount, remittance) {
+            const cleanIban = (iban ?? '').replace(/\s+/g, '');
+            const cleanBic = (bic ?? '').replace(/\s+/g, '');
+            const cleanHolder = (holder ?? '').trim();
+            const cleanRef = (remittance ?? '').toString().trim().slice(0, 140);
+            const amountNum = typeof amount === 'number' ? amount : parseFloat(amount);
+            const amountText = Number.isFinite(amountNum) ? amountNum.toFixed(2) : '';
+            const payload = [
+                'BCD',
+                '001',
+                '1',
+                'SCT',
+                cleanBic,
+                cleanHolder,
+                cleanIban,
+                amountText ? `EUR${amountText}` : '',
+                '',
+                '',
+                cleanRef,
+                '',
+            ].join('\n');
+            return QRCode.toString(payload, { type: 'svg', errorCorrectionLevel: 'M' });
+        },
+
+        generateBarcodeSvg(code) {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            JsBarcode(svg, code ?? '', {
+                format: 'CODE128',
+                displayValue: false,
+                margin: 0,
+            });
+            return svg.outerHTML;
+        },
+
+        svgToTypstBytes(svg) {
+            const raw = svg ? svg.toString() : '';
+            return "bytes(\"" + raw.replace(/"/g, '\\"').replace(/(\r\n|\n|\r)/gm, "") + "\")";
         },
     }
 }

@@ -3,7 +3,9 @@
 namespace App\Filament\Pages;
 
 use App\Enums\ActivityFieldType;
+use App\Models\Voter;
 use App\Settings\GeneralSettings;
+use App\Settings\BankSettings;
 use App\Settings\RepresentativeSettings;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -90,6 +92,9 @@ class DataManagement extends Page
                                 ->whereNull('voted_at');
                         })
                         ->delete();
+                    // TODO consider deleting the priorities added as fallbacks to voters that vote but didn't get any of their choices
+                    // to basically go back to the way it was before distribution, but that would require a central amount of priorities
+                    // which will be added sometime in the future
                     Notification::make()->title('All distributions reset')->success()->send();
                 }),
             Action::make('resetAllVotes')
@@ -140,6 +145,13 @@ class DataManagement extends Page
         return $settings->phase_1_generator ?? '';
     }
 
+    public function getPhase2Template(): string
+    {
+        /** @var GeneralSettings $settings */
+        $settings = app(GeneralSettings::class);
+        return $settings->phase_2_generator ?? '';
+    }
+
     public function getQRPath(): string
     {
         return config('app.url') . '/?code=';
@@ -150,6 +162,16 @@ class DataManagement extends Page
         return app(RepresentativeSettings::class)->email;
     }
 
+    public function getBankDetails(): array
+    {
+        $settings = app(BankSettings::class);
+        return [
+            'iban' => $settings->iban ?? '',
+            'bic' => $settings->bic ?? '',
+            'account_holder' => $settings->account_holder ?? '',
+        ];
+    }
+
     public function getPhase1End(): string
     {
         return app(GeneralSettings::class)->phase_1_end->format('d.m.Y');
@@ -158,6 +180,48 @@ class DataManagement extends Page
     public function getPhase2End(): string
     {
         return app(GeneralSettings::class)->phase_2_end->format('d.m.Y');
+    }
+
+    public function getPhase2PdfData(array $codes): array
+    {
+        $cleanCodes = collect($codes)
+            ->filter(fn ($c) => is_string($c) && trim($c) !== '')
+            ->map(fn ($c) => trim((string) $c))
+            ->unique()
+            ->values()
+            ->all();
+
+        if (empty($cleanCodes)) {
+            return ['status' => 'ok', 'data' => new stdClass()];
+        }
+
+        $voters = Voter::query()
+            ->whereIn('code', $cleanCodes)
+            ->whereNotNull('priority_id')
+            ->with([
+                'finalPriority.activity:id,name,template_description,template_terms,base_price',
+                'finalPriority.fields.field',
+            ])
+            ->get();
+
+        $data = [];
+        foreach ($voters as $voter) {
+            $priority = $voter->finalPriority;
+            $activity = $priority?->activity;
+            if (!$priority || !$activity) {
+                continue;
+            }
+            $data[$voter->code] = [
+                'activity' => [
+                    'name' => (string) $activity->name,
+                    'description' => (string) ($activity->template_description ?? ''),
+                    'terms' => (string) ($activity->template_terms ?? ''),
+                ],
+                'price' => $priority->calculatePrice(),
+            ];
+        }
+
+        return ['status' => 'ok', 'data' => (object) $data];
     }
 
     // Array of buckets: [{ classId: string|int, codes: string[] }, ...]

@@ -19,6 +19,7 @@
         "@myriaddreamin/typst-ts-renderer": "0.6.1-rc5",
         "@myriaddreamin/typst-ts-web-compiler": "0.6.1-rc5",
         "@myriaddreamin/typst.ts": "0.6.1-rc5",
+        "jsbarcode": "^3.12.3",
         "pdf-lib": "^1.17.1",
         "qrcode": "^1.5.4",
         "xlsx": "^0.18.5"

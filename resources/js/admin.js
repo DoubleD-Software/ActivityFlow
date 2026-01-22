@@ -83,7 +83,7 @@ window.excelUpload = function ($wire) {
 
         selectedClasses: [], maxPriorities: 2, // CHANGEME priorities; for aggregated export
 
-        activities: [], selectedActivityId: null, // Activity export (per-activity)
+        activities: [], selectedActivityId: null, fallbackActivityId: null, // Activity export + distribution
 
         async handleFileChange(e) {
             const file = e.target.files?.[0]
@@ -394,6 +394,19 @@ window.excelUpload = function ($wire) {
             XLSX.writeFile(wb, `activity_export_${safeName}_${formatted}.xlsx`);
         },
 
+        async distributePriorities() {
+            const activityId = this.fallbackActivityId ? parseInt(this.fallbackActivityId) : null;
+            if (!activityId || Number.isNaN(activityId)) {
+                alert('Please select a fallback activity.');
+                return;
+            }
+
+            const res = await $wire.distributePriorities(activityId);
+            if (res && res.status && res.status !== 'ok') {
+                alert('Unexpected response from server while distributing priorities.');
+            }
+        },
+
         async init() {
             $typst.setCompilerInitOptions({
                 getModule: () => compilerWasmUrl,
@@ -440,8 +453,9 @@ window.excelUpload = function ($wire) {
                 const acts = await $wire.getActivitiesList();
                 const list = Array.isArray(acts?.activities) ? acts.activities : [];
                 this.activities = list;
-                if (list.length && !this.selectedActivityId) {
-                    this.selectedActivityId = list[0].id;
+                if (list.length) {
+                    if (!this.selectedActivityId) this.selectedActivityId = list[0].id;
+                    if (!this.fallbackActivityId) this.fallbackActivityId = list[0].id;
                 }
             } catch (_) {}
         },
@@ -488,10 +502,11 @@ window.excelUpload = function ($wire) {
                 const code = row[0]?.toString().trim();
                 const name = row[1]?.toString().trim() ?? '';
                 const klass = row[2]?.toString().trim() ?? '';
+                const reason = row[3]?.toString().trim() ?? '';
 
                 if (!code) break;
 
-                entries.push({ code, name, class: klass });
+                entries.push({ code, name, class: klass, reason });
             }
 
             this.localVoters = entries;
@@ -499,6 +514,12 @@ window.excelUpload = function ($wire) {
             this.validityStatus = '';
             this.missingOnServer = [];
             this.extraOnServer = [];
+        },
+
+        formatMissingCode(code) {
+            const item = this.localVoters.find(v => v.code === code);
+            const reason = item?.reason ? String(item.reason).trim() : '';
+            return reason ? `${code}: ${reason}` : code;
         },
 
         async verifyLocalCodes() {

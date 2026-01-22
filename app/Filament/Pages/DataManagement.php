@@ -465,8 +465,12 @@ class DataManagement extends Page
         ];
     }
 
-    function distributePriorities()
+    public function distributePriorities(?int $fallbackActivityId = null): array
     {
+        if (!$fallbackActivityId) {
+            return ['status' => 'noop'];
+        }
 
+        return ['status' => 'ok'];
     }
 }

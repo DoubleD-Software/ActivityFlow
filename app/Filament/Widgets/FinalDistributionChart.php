@@ -24,6 +24,17 @@ class FinalDistributionChart extends ChartWidget
             ->orderBy('activities.name')
             ->get();
 
+        if ($rows->isEmpty()) {
+            return [
+                'datasets' => [[
+                    'data' => [1],
+                    'backgroundColor' => ['#9CA3AF'],
+                    'borderWidth' => 0,
+                ]],
+                'labels' => ['Not distributed yet'],
+            ];
+        }
+
         $labels = $rows->pluck('name')->all();
         $data = $rows->pluck('cnt')->map(fn ($v) => (int) $v)->all();
         $colors = $rows->pluck('id')->map(

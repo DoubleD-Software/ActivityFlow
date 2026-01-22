@@ -14,13 +14,13 @@ class Dashboard extends BaseDashboard
     {
         return [
             StatsOverview::make(),
-            VoterStatsChart::make(),
             FinalDistributionChart::make(),
             ...collect([0, 1]) // TODO use priorities count
                 ->map(fn (int $priority) => ActivityStatsChart::make([
                     'priority' => $priority,
                 ]))
                 ->all(),
+            VoterStatsChart::make(),
         ];
     }
 

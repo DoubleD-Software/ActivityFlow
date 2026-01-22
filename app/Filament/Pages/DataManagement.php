@@ -59,7 +59,7 @@ class DataManagement extends Page
         return [
             Action::make('deleteAllCodes')
                 ->label('Delete all codes')
-                ->icon('heroicon-m-exclamation-triangle')
+                ->icon('heroicon-m-trash')
                 ->color('danger')
                 ->requiresConfirmation()
                 ->modalHeading('Delete all codes?')
@@ -83,10 +83,21 @@ class DataManagement extends Page
                 ->modalSubmitActionLabel('Yes, reset distributions')
                 ->action(function (): void {
                     DB::table('voters')->update(['priority_id' => null]);
-                    Notification::make()
-                        ->title('All distributions reset')
-                        ->success()
-                        ->send();
+                    Notification::make()->title('All distributions reset')->success()->send();
+                }),
+            Action::make('resetAllVotes')
+                ->label('Reset all votes')
+                ->icon('heroicon-m-exclamation-triangle')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->modalHeading('Reset all votes?')
+                ->modalDescription('This will clear all voting timestamps and priorities for every voter. This cannot
+                    be undone and is destructive.')
+                ->modalSubmitActionLabel('Yes, reset votes')
+                ->action(function (): void {
+                    DB::table('voters')->update(['voted_at' => null, 'priority_id' => null]);
+                    DB::table('voter_priorities')->delete();
+                    Notification::make()->title('All votes reset')->success()->send();
                 }),
         ];
     }

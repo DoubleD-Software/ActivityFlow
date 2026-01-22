@@ -121,6 +121,11 @@ class DataManagement extends Page
         return app(GeneralSettings::class)->phase_1_end->format('d.m.Y');
     }
 
+    public function getPhase2End(): string
+    {
+        return app(GeneralSettings::class)->phase_2_end->format('d.m.Y');
+    }
+
     // Array of buckets: [{ classId: string|int, codes: string[] }, ...]
     public function getExportData(array $buckets, int $maxPriorities = 2): array
     {
@@ -458,5 +463,10 @@ class DataManagement extends Page
             ],
             'votersByCode' => (object) $votersByCode,
         ];
+    }
+
+    function distributePriorities()
+    {
+
     }
 }

@@ -12,7 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('activities', function (Blueprint $table): void {
-            $table->text('long_description')->nullable()->after('description');
+            $table->text('template_description')->nullable()->after('description');
+            $table->string('template_terms')->nullable()->after('template_description');
         });
     }
 
@@ -22,7 +23,8 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('activities', function (Blueprint $table): void {
-            $table->dropColumn('long_description');
+            $table->dropColumn('template_description');
+            $table->dropColumn('template_terms');
         });
     }
 };

@@ -26,9 +26,11 @@ class ActivityForm
                     ->suffix(' €'),
                 Textarea::make('description')
                     ->autosize(),
-                Textarea::make('long_description')
+                Textarea::make('template_description')
                     ->autosize(),
                 Textarea::make('terms')
+                    ->autosize(),
+                Textarea::make('template_terms')
                     ->autosize(),
                 FileUpload::make('info_file')
                     ->disk('public')

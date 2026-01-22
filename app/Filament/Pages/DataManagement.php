@@ -471,6 +471,205 @@ class DataManagement extends Page
             return ['status' => 'noop'];
         }
 
-        return ['status' => 'ok'];
+        $fallbackExists = DB::table('activities')->where('id', $fallbackActivityId)->exists();
+        if (!$fallbackExists) {
+            return ['status' => 'error', 'message' => 'Fallback activity not found.'];
+        }
+
+        $phase1End = app(GeneralSettings::class)->phase_1_end;
+        if (!$phase1End) {
+            return ['status' => 'error', 'message' => 'Phase 1 end date is not set.'];
+        }
+
+        $phase1End = $phase1End->copy()->endOfDay();
+        $earlyVoterIds = DB::table('voters')
+            ->whereNotNull('voted_at')
+            ->where('voted_at', '<=', $phase1End)
+            ->whereNull('priority_id')
+            ->pluck('id')
+            ->all();
+        $lateVoterIds = DB::table('voters')
+            ->whereNotNull('voted_at')
+            ->where('voted_at', '>', $phase1End)
+            ->whereNull('priority_id')
+            ->pluck('id')
+            ->all();
+        $noVoteVoterIds = DB::table('voters')
+            ->whereNull('voted_at')
+            ->whereNull('priority_id')
+            ->pluck('id')
+            ->all();
+
+        shuffle($earlyVoterIds);
+        shuffle($lateVoterIds);
+        shuffle($noVoteVoterIds);
+
+        $orderedVoterIds = array_merge($earlyVoterIds, $lateVoterIds, $noVoteVoterIds);
+        $skipped = DB::table('voters')->whereNotNull('priority_id')->count();
+        if (empty($orderedVoterIds)) {
+            return [
+                'status' => 'ok',
+                'assigned' => 0,
+                'skipped' => $skipped,
+                'failed' => 0,
+                'failedCodes' => [],
+            ];
+        }
+
+        $activityCaps = [];
+        $activityCapRows = DB::table('activities')->pluck('max_participants', 'id');
+        foreach ($activityCapRows as $id => $cap) {
+            $activityCaps[(int) $id] = is_null($cap) ? null : (int) $cap;
+        }
+
+        $activityCounts = [];
+        $countRows = DB::table('voters')
+            ->join('voter_priorities', 'voter_priorities.id', '=', 'voters.priority_id')
+            ->select('voter_priorities.activity_id', DB::raw('count(*) as cnt'))
+            ->groupBy('voter_priorities.activity_id')
+            ->get();
+        foreach ($countRows as $row) {
+            $activityCounts[(int) $row->activity_id] = (int) $row->cnt;
+        }
+
+        $voterCodes = DB::table('voters')
+            ->whereIn('id', $orderedVoterIds)
+            ->pluck('code', 'id')
+            ->all();
+
+        $prioritiesByVoter = [];
+        $priorityRows = DB::table('voter_priorities')
+            ->whereIn('voter_id', $orderedVoterIds)
+            ->orderBy('voter_id')
+            ->orderBy('priority')
+            ->select('id', 'voter_id', 'activity_id', 'priority')
+            ->get();
+        foreach ($priorityRows as $row) {
+            $vid = (int) $row->voter_id;
+            if (!isset($prioritiesByVoter[$vid])) {
+                $prioritiesByVoter[$vid] = [];
+            }
+            $prioritiesByVoter[$vid][] = [
+                'id' => (int) $row->id,
+                'activity_id' => (int) $row->activity_id,
+                'priority' => (int) $row->priority,
+            ];
+        }
+
+        $assigned = 0;
+        $failedCodes = [];
+        DB::transaction(function () use ($earlyVoterIds, $lateVoterIds, $noVoteVoterIds, $fallbackActivityId, $activityCaps,
+            &$activityCounts, &$prioritiesByVoter, $voterCodes, &$assigned, &$failedCodes
+        ): void {
+            $this->assignVotersByPriority($earlyVoterIds, true, $fallbackActivityId, $activityCounts,
+                $activityCaps, $prioritiesByVoter, $voterCodes, $assigned, $failedCodes
+            );
+            $this->assignVotersByPriority($lateVoterIds, true, $fallbackActivityId, $activityCounts,
+                $activityCaps, $prioritiesByVoter, $voterCodes, $assigned, $failedCodes
+            );
+            $this->assignVotersByPriority(
+                $noVoteVoterIds, false, $fallbackActivityId, $activityCounts, $activityCaps,
+                $prioritiesByVoter, $voterCodes, $assigned, $failedCodes
+            );
+        });
+
+        return [
+            'status' => 'ok',
+            'assigned' => $assigned,
+            'skipped' => $skipped,
+            'failed' => count($failedCodes),
+            'failedCodes' => $failedCodes,
+        ];
+    }
+
+    private function assignVotersByPriority(array $voterIds, bool $usePriorities, int $fallbackActivityId,
+        array &$activityCounts, array $activityCaps, array &$prioritiesByVoter, array $voterCodes,
+        int &$assigned, array &$failedCodes
+    ): void {
+        foreach ($voterIds as $voterId) {
+            $voterId = (int) $voterId;
+            $selectedPriorityId = null;
+
+            if ($usePriorities) {
+                foreach ($prioritiesByVoter[$voterId] ?? [] as $priority) {
+                    $activityId = (int) ($priority['activity_id'] ?? 0);
+                    if ($activityId && $this->canAssignActivity($activityId, $activityCounts, $activityCaps)) {
+                        $selectedPriorityId = (int) $priority['id'];
+                        $activityCounts[$activityId] = ($activityCounts[$activityId] ?? 0) + 1;
+                        break;
+                    }
+                }
+            }
+
+            if (!$selectedPriorityId) {
+                if ($this->canAssignActivity($fallbackActivityId, $activityCounts, $activityCaps)) {
+                    $selectedPriorityId = $this->getOrCreateFallbackPriorityId(
+                        $voterId,
+                        $fallbackActivityId,
+                        $prioritiesByVoter
+                    );
+                    if ($selectedPriorityId) {
+                        $activityCounts[$fallbackActivityId] = ($activityCounts[$fallbackActivityId] ?? 0) + 1;
+                    }
+                }
+            }
+
+            if ($selectedPriorityId) {
+                DB::table('voters')
+                    ->where('id', $voterId)
+                    ->update(['priority_id' => $selectedPriorityId]);
+                $assigned++;
+            } else {
+                $failedCodes[] = (string) ($voterCodes[$voterId] ?? $voterId);
+            }
+        }
+    }
+
+    private function canAssignActivity(int $activityId, array $activityCounts, array $activityCaps): bool
+    {
+        $cap = $activityCaps[$activityId] ?? null;
+        if ($cap === null) {
+            return true;
+        }
+        if ($cap <= 0) {
+            return false;
+        }
+        return ($activityCounts[$activityId] ?? 0) < $cap;
+    }
+
+    private function getOrCreateFallbackPriorityId(
+        int $voterId,
+        int $fallbackActivityId,
+        array &$prioritiesByVoter
+    ): ?int {
+        $current = $prioritiesByVoter[$voterId] ?? [];
+        foreach ($current as $priority) {
+            if ((int) ($priority['activity_id'] ?? 0) === $fallbackActivityId) {
+                return (int) $priority['id'];
+            }
+        }
+
+        $nextPriority = 0;
+        if (!empty($current)) {
+            $last = end($current);
+            $lastPriority = (int) ($last['priority'] ?? count($current) - 1);
+            $nextPriority = $lastPriority + 1;
+        }
+
+        $newId = DB::table('voter_priorities')->insertGetId([
+            'voter_id' => $voterId,
+            'activity_id' => $fallbackActivityId,
+            'priority' => $nextPriority,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $prioritiesByVoter[$voterId][] = [
+            'id' => $newId,
+            'activity_id' => $fallbackActivityId,
+            'priority' => $nextPriority,
+        ];
+
+        return $newId;
     }
 }

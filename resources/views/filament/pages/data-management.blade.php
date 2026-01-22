@@ -173,6 +173,22 @@
                         Distribute priorities
                     </button>
                 </div>
+                <div class="space-y-1" x-show="distributionStatus">
+                    <p class="text-success-600" x-text="distributionStatus"></p>
+                    <template x-if="distributionFailedCodes.length">
+                        <div>
+                            <p class="font-semibold text-warning-600">Failed codes:</p>
+                            <ul class="list-disc list-inside text-xs">
+                                <template x-for="code in distributionFailedCodes" :key="code">
+                                    <li x-text="code"></li>
+                                </template>
+                            </ul>
+                        </div>
+                    </template>
+                    <template x-if="distributionError">
+                        <p class="text-danger-600" x-text="distributionError"></p>
+                    </template>
+                </div>
             </div>
         </section>
     </div>

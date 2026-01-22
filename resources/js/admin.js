@@ -84,6 +84,7 @@ window.excelUpload = function ($wire) {
         selectedClasses: [], maxPriorities: 2, // CHANGEME priorities; for aggregated export
 
         activities: [], selectedActivityId: null, fallbackActivityId: null, // Activity export + distribution
+        distributionStatus: '', distributionError: '', distributionFailedCodes: [],
 
         async handleFileChange(e) {
             const file = e.target.files?.[0]
@@ -397,14 +398,29 @@ window.excelUpload = function ($wire) {
         async distributePriorities() {
             const activityId = this.fallbackActivityId ? parseInt(this.fallbackActivityId) : null;
             if (!activityId || Number.isNaN(activityId)) {
-                alert('Please select a fallback activity.');
+                this.distributionStatus = '';
+                this.distributionFailedCodes = [];
+                this.distributionError = 'Please select a fallback activity.';
                 return;
             }
 
             const res = await $wire.distributePriorities(activityId);
-            if (res && res.status && res.status !== 'ok') {
-                alert('Unexpected response from server while distributing priorities.');
+            if (!res || res.status !== 'ok') {
+                const msg = res?.message ? ` ${res.message}` : '';
+                this.distributionStatus = '';
+                this.distributionFailedCodes = [];
+                this.distributionError = `Unexpected response from server while distributing priorities.${msg}`;
+                return;
             }
+
+            const assigned = res.assigned ?? 0;
+            const skipped = res.skipped ?? 0;
+            const failed = res.failed ?? 0;
+            const failedCodes = Array.isArray(res.failedCodes) ? res.failedCodes : [];
+            const skippedPart = skipped ? ` Skipped (already assigned): ${skipped}.` : '';
+            this.distributionStatus = `Assigned ${assigned} voters. Failed: ${failed}.${skippedPart}`;
+            this.distributionFailedCodes = failedCodes;
+            this.distributionError = '';
         },
 
         async init() {

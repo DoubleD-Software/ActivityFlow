@@ -6,7 +6,7 @@
                 type="file"
                 accept=".xlsx,.xls,.csv"
                 @change="handleFileChange"
-                class="fi-input"
+                class="fi-input cursor-pointer"
             />
             <div x-show="rows || skipped" class="space-y-1">
                 <p><strong>Extracted:</strong> <span x-text="rows"></span></p>
@@ -28,7 +28,7 @@
                 type="file"
                 accept=".xlsx,.xls,.csv"
                 @change="loadExportFile"
-                class="fi-input"
+                class="fi-input cursor-pointer"
             />
             <p class="mt-2">
                 <strong>Locally stored voters:</strong>

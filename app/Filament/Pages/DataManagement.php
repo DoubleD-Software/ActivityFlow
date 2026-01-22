@@ -66,7 +66,7 @@ class DataManagement extends Page
                 ->modalDescription('This will permanently delete all stored voter codes. This cannot be undone.')
                 ->modalSubmitActionLabel('Yes, delete everything')
                 ->action(function (): void {
-                    DB::table('voters')->truncate();
+                    DB::table('voters')->delete();
                     Notification::make()
                         ->title('All codes deleted')
                         ->success()
@@ -96,7 +96,7 @@ class DataManagement extends Page
                 ->modalSubmitActionLabel('Yes, reset votes')
                 ->action(function (): void {
                     DB::table('voters')->update(['voted_at' => null, 'priority_id' => null]);
-                    DB::table('voter_priorities')->delete();
+                    DB::table('voter_priorities')->truncate();
                     Notification::make()->title('All votes reset')->success()->send();
                 }),
         ];

@@ -535,8 +535,10 @@ window.excelUpload = function ($wire) {
 
         formatMissingCode(code) {
             const item = this.localVoters.find(v => v.code === code);
+            const name = item?.name ? String(item.name).trim() : '';
             const reason = item?.reason ? String(item.reason).trim() : '';
-            return reason ? `${code}: ${reason}` : code;
+            const label = name ? `${code} (${name})` : code;
+            return reason ? `${label}: ${reason}` : label;
         },
 
         async verifyLocalCodes() {
@@ -646,7 +648,6 @@ window.excelUpload = function ($wire) {
                         .replace(/{{\s*qr\s*}}/g, this.svgToTypstBytes(svg))
                         .replace(/{{\s*id_barcode\s*}}/g, this.svgToTypstBytes(barcodeSvg))
                         .replace(/{{\s*end\s*}}/g, isPhase2 ? (phase2End ?? '') : (phase1End ?? ''))
-                        .replace(/{{\s*pay_end\s*}}/g, phase1End ?? '')
                         .replace(/{{\s*email\s*}}/g, representativeEmail.toString().trim().replace(/@/g, '\\@') ?? '')
                         .replace(/{{\s*name\s*}}/g, person.name ?? '')
                         .replace(/{{\s*class\s*}}/g, person.class ?? '')

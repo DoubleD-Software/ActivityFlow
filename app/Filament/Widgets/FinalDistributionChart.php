@@ -11,7 +11,7 @@ class FinalDistributionChart extends ChartWidget
 
     public function getHeading(): ?string
     {
-        return 'Final Distribution';
+        return 'Final distribution';
     }
 
     protected function getData(): array

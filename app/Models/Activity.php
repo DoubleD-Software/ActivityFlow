@@ -10,7 +10,10 @@ class Activity extends Model
         'name',
         'description',
         'terms',
+        'template_description',
+        'template_terms',
         'base_price',
+        'max_participants',
         'info_file'
     ];
 

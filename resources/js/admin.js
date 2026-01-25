@@ -86,6 +86,7 @@ window.excelUpload = function ($wire) {
 
         activities: [], selectedActivityId: null, // Activity export
         distributionStatus: '', distributionError: '', distributionFailedCodes: [], fallbackActivityId: null, // distribution
+        debugActivitySelection: '__phase1', debugExportSource: false, debugStatus: '', debugError: '', // debug pdf
 
         async handleFileChange(e) {
             const file = e.target.files?.[0]
@@ -638,30 +639,19 @@ window.excelUpload = function ($wire) {
 
                 for (const person of targetPeople) {
                     const code = person.code ?? '';
-                    const svg = await QRCode.toString(qrPath + code, { type: 'svg', errorCorrectionLevel: 'M' });
-                    const barcodeSvg = this.generateBarcodeSvg(code);
                     const activityInfo = isPhase2 ? phase2Data[code]?.activity ?? {} : {};
                     const price = isPhase2 ? (phase2Data[code]?.price ?? '') : '';
-                    const payQrSvg = isPhase2 ? await this.generateSepaQrSvg(bank.iban, bank.bic, bank.account_holder, price, code) : '';
-
-                    let typstSource = template
-                        .replace(/{{\s*qr\s*}}/g, this.svgToTypstBytes(svg))
-                        .replace(/{{\s*id_barcode\s*}}/g, this.svgToTypstBytes(barcodeSvg))
-                        .replace(/{{\s*end\s*}}/g, isPhase2 ? (phase2End ?? '') : (phase1End ?? ''))
-                        .replace(/{{\s*email\s*}}/g, representativeEmail.toString().trim().replace(/@/g, '\\@') ?? '')
-                        .replace(/{{\s*name\s*}}/g, person.name ?? '')
-                        .replace(/{{\s*class\s*}}/g, person.class ?? '')
-                        .replace(/{{\s*code\s*}}/g, person.code ?? '');
-                    if (isPhase2) {
-                        typstSource = typstSource
-                            .replace(/{{\s*iban\s*}}/g, bank.iban ?? '')
-                            .replace(/{{\s*bic\s*}}/g, bank.bic ?? '')
-                            .replace(/{{\s*account_holder\s*}}/g, bank.account_holder ?? '')
-                            .replace(/{{\s*description\s*}}/g, activityInfo.description ?? '')
-                            .replace(/{{\s*terms\s*}}/g, activityInfo.terms ?? '')
-                            .replace(/{{\s*price\s*}}/g, price !== '' ? String(price) : '')
-                            .replace(/{{\s*pay_qr\s*}}/g, this.svgToTypstBytes(payQrSvg))
-                    }
+                    const typstSource = await this.buildTypstSourceForPerson({
+                        template,
+                        person,
+                        isPhase2,
+                        qrPath,
+                        phaseEnd: isPhase2 ? (phase2End ?? '') : (phase1End ?? ''),
+                        representativeEmail,
+                        bank,
+                        activityInfo,
+                        price,
+                    });
 
                     const pdfData = await $typst.pdf({ mainContent: typstSource });
                     pdfBuffers.push(pdfData);
@@ -677,14 +667,116 @@ window.excelUpload = function ($wire) {
 
                 const finalBytes = await merged.save();
                 const blob = new Blob([finalBytes], { type: 'application/pdf' });
-
                 const safeClass = (cls || 'Unknown').replace(/[^A-Za-z0-9_-]+/g, '_');
-                const a = document.createElement('a');
-                a.href = URL.createObjectURL(blob);
-                a.download = `${isPhase2 ? 'phase2' : 'phase1'}_${safeClass}.pdf`;
-                a.click();
-                URL.revokeObjectURL(a.href);
+                this.downloadBlob(blob, `${isPhase2 ? 'phase2' : 'phase1'}_${safeClass}.pdf`);
             }
+        },
+
+        async generateDebugPdf() {
+            this.debugStatus = '';
+            this.debugError = '';
+
+            const isPhase1 = this.debugActivitySelection === '__phase1';
+            const activityId = isPhase1 ? null : parseInt(this.debugActivitySelection);
+            if (!isPhase1 && (!activityId || Number.isNaN(activityId))) {
+                this.debugError = 'Please select an activity for Phase 2.';
+                return;
+            }
+
+            const template = isPhase1
+                ? await $wire.getPhase1Template()
+                : await $wire.getPhase2Template();
+
+            if (!template) {
+                const label = isPhase1 ? 'Phase 1' : 'Phase 2';
+                this.debugError = `${label} template not configured on server.`;
+                return;
+            }
+
+            const qrPath = await $wire.getQRPath();
+            const representativeEmail = await $wire.getRepresentativeEmail();
+            const phase1End = await $wire.getPhase1End();
+            const phase2End = isPhase1 ? '' : await $wire.getPhase2End();
+            const bank = isPhase1 ? { iban: '', bic: '', account_holder: '' } : await $wire.getBankDetails();
+
+            let activityInfo = { name: '', description: '', terms: '', base_price: null };
+            if (!isPhase1) {
+                const res = await $wire.getActivityDebugInfo(activityId);
+                if (!res || res.status !== 'ok' || !res.activity) {
+                    this.debugError = res?.message ?? 'Unexpected response while loading activity details.';
+                    return;
+                }
+                activityInfo = res.activity;
+            }
+
+            const example = {
+                name: 'Example Voter',
+                class: 'Example Class',
+                code: 'ABC123',
+            };
+
+            const price = !isPhase1 ? (activityInfo.base_price ?? '') : '';
+            const typstSource = await this.buildTypstSourceForPerson({
+                template,
+                person: example,
+                isPhase2: !isPhase1,
+                qrPath,
+                phaseEnd: isPhase1 ? (phase1End ?? '') : (phase2End ?? ''),
+                representativeEmail,
+                bank,
+                activityInfo,
+                price,
+            });
+
+            const safeName = (activityInfo.name || 'activity').replace(/[^A-Za-z0-9_-]+/g, '_');
+            if (this.debugExportSource) {
+                const filename = isPhase1 ? 'debug_phase1.typ' : `debug_phase2_${safeName}.typ`;
+                this.downloadTypstSource(typstSource, filename);
+            }
+
+            const pdfData = await $typst.pdf({ mainContent: typstSource });
+            const blob = new Blob([pdfData], { type: 'application/pdf' });
+            const filename = isPhase1 ? 'debug_phase1.pdf' : `debug_phase2_${safeName}.pdf`;
+            this.downloadBlob(blob, filename);
+            this.debugStatus = this.debugExportSource ? 'PDF & Typst source exported.' : 'PDF generated.';
+        },
+
+        async buildTypstSourceForPerson({
+            template,
+            person,
+            isPhase2,
+            qrPath,
+            phaseEnd,
+            representativeEmail,
+            bank,
+            activityInfo,
+            price,
+        }) {
+            const code = person.code ?? '';
+            const svg = await QRCode.toString(qrPath + code, { type: 'svg', errorCorrectionLevel: 'M' });
+            const barcodeSvg = this.generateBarcodeSvg(code);
+            const payQrSvg = isPhase2 ? await this.generateSepaQrSvg(bank.iban, bank.bic, bank.account_holder, price, code) : '';
+
+            let typstSource = template
+                .replace(/{{\s*qr\s*}}/g, this.svgToTypstBytes(svg))
+                .replace(/{{\s*id_barcode\s*}}/g, this.svgToTypstBytes(barcodeSvg))
+                .replace(/{{\s*end\s*}}/g, phaseEnd ?? '')
+                .replace(/{{\s*email\s*}}/g, representativeEmail.toString().trim().replace(/@/g, '\\@') ?? '')
+                .replace(/{{\s*name\s*}}/g, person.name ?? '')
+                .replace(/{{\s*class\s*}}/g, person.class ?? '')
+                .replace(/{{\s*code\s*}}/g, code);
+            if (isPhase2) {
+                typstSource = typstSource
+                    .replace(/{{\s*iban\s*}}/g, bank.iban ?? '')
+                    .replace(/{{\s*bic\s*}}/g, bank.bic ?? '')
+                    .replace(/{{\s*account_holder\s*}}/g, bank.account_holder ?? '')
+                    .replace(/{{\s*description\s*}}/g, activityInfo.description ?? '')
+                    .replace(/{{\s*terms\s*}}/g, activityInfo.terms ?? '')
+                    .replace(/{{\s*price\s*}}/g, price !== '' ? String(price) : '')
+                    .replace(/{{\s*pay_qr\s*}}/g, this.svgToTypstBytes(payQrSvg));
+            }
+
+            return typstSource;
         },
 
         async generateSepaQrSvg(iban, bic, holder, amount, remittance) {
@@ -724,6 +816,19 @@ window.excelUpload = function ($wire) {
         svgToTypstBytes(svg) {
             const raw = svg ? svg.toString() : '';
             return "bytes(\"" + raw.replace(/"/g, '\\"').replace(/(\r\n|\n|\r)/gm, "") + "\")";
+        },
+
+        downloadBlob(blob, filename) {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(a.href);
+        },
+
+        downloadTypstSource(source, filename) {
+            const blob = new Blob([source], { type: 'text/plain' });
+            this.downloadBlob(blob, filename);
         },
     }
 }

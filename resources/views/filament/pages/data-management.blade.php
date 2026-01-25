@@ -200,5 +200,35 @@
                 </div>
             </div>
         </section>
+        <section class="space-y-4">
+            <h2 class="font-bold text-lg">Debug PDF</h2>
+            <div class="flex flex-wrap items-center gap-3 mt-2">
+                <label class="flex items-center gap-2">
+                    <span>Template:</span>
+                    <select
+                        x-model="debugActivitySelection"
+                        class="fi-select min-w-60 border rounded px-2 py-1"
+                    >
+                        <option value="__phase1">Phase 1</option>
+                        <template x-for="act in activities" :key="act.id">
+                            <option :value="act.id" x-text="`Phase 2 - ${act.name}`"></option>
+                        </template>
+                    </select>
+                </label>
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" x-model="debugExportSource" class="fi-checkbox" />
+                    <span>Export Typst source</span>
+                </label>
+                <button
+                    type="button"
+                    class="fi-btn fi-btn-primary"
+                    @click="generateDebugPdf"
+                >
+                    Generate Debug PDF
+                </button>
+            </div>
+            <p x-show="debugStatus" class="text-success-600" x-text="debugStatus"></p>
+            <p x-show="debugError" class="text-danger-600" x-text="debugError"></p>
+        </section>
     </div>
 </x-filament::page>

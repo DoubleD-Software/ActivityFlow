@@ -411,6 +411,33 @@ class DataManagement extends Page
         return ['status' => 'ok', 'activities' => $rows,];
     }
 
+    public function getActivityDebugInfo(int $activityId): array
+    {
+        $activity = DB::table('activities')
+            ->select('id', 'name', 'template_description', 'template_terms', 'base_price')
+            ->where('id', $activityId)
+            ->first();
+
+        if (!$activity) {
+            return [
+                'status' => 'error',
+                'message' => 'Activity not found.',
+                'activity' => null,
+            ];
+        }
+
+        return [
+            'status' => 'ok',
+            'activity' => [
+                'id' => (int) $activity->id,
+                'name' => (string) $activity->name,
+                'description' => (string) ($activity->template_description ?? ''),
+                'terms' => (string) ($activity->template_terms ?? ''),
+                'base_price' => is_null($activity->base_price) ? null : (float) $activity->base_price,
+            ],
+        ];
+    }
+
     /* This thing outputs this:
      * - activity: { id, name }
      * - fields: [ { id, label, required, options: [ { index, label } ] } ]

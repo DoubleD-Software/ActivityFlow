@@ -11,6 +11,7 @@ class Voter extends Model
         'priority_id',
         'voted_at',
         'paid_at',
+        'consent_received_at',
         'amount_paid',
     ];
 

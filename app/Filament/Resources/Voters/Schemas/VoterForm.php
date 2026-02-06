@@ -22,6 +22,7 @@ class VoterForm
                 TextInput::make('code')->required(),
                 DateTimePicker::make('voted_at')->native(false),
                 DateTimePicker::make('paid_at')->native(false),
+                DateTimePicker::make('consent_received_at')->native(false),
                 TextInput::make('amount_paid')->numeric()->suffix(' €'),
                 Repeater::make('priorities')
                     ->label('Priorities')

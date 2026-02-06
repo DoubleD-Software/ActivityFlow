@@ -8,6 +8,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 
 class VotersTable
@@ -32,6 +33,11 @@ class VotersTable
                     ->boolean()
                     ->getStateUsing(fn ($record) => ! is_null($record->paid_at))
                     ->sortable(),
+                IconColumn::make('is_consent_received')
+                    ->label('Consent?')
+                    ->boolean()
+                    ->getStateUsing(fn ($record) => ! is_null($record->consent_received_at))
+                    ->sortable(),
                 TextColumn::make('amount_paid')
                     ->numeric()
                     ->toggleable(isToggledHiddenByDefault: true)
@@ -45,6 +51,10 @@ class VotersTable
                     ->dateTime()
                     ->toggleable(isToggledHiddenByDefault: true)
                     ->sortable(),
+                TextColumn::make('consent_received_at')
+                    ->dateTime()
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -53,6 +63,26 @@ class VotersTable
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                TernaryFilter::make('voted_at')
+                    ->label('Voted?')
+                    ->queries(
+                        true: fn ($query) => $query->whereNotNull('voted_at'),
+                        false: fn ($query) => $query->whereNull('voted_at'),
+                    ),
+                TernaryFilter::make('paid_at')
+                    ->label('Paid?')
+                    ->queries(
+                        true: fn ($query) => $query->whereNotNull('paid_at'),
+                        false: fn ($query) => $query->whereNull('paid_at'),
+                    ),
+                TernaryFilter::make('consent_received_at')
+                    ->label('Consent?')
+                    ->queries(
+                        true: fn ($query) => $query->whereNotNull('consent_received_at'),
+                        false: fn ($query) => $query->whereNull('consent_received_at'),
+                    ),
             ])
             ->recordActions([
                 EditAction::make(),

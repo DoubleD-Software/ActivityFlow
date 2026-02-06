@@ -24,6 +24,36 @@ class VoterForm
                 DateTimePicker::make('paid_at')->native(false),
                 DateTimePicker::make('consent_received_at')->native(false),
                 TextInput::make('amount_paid')->numeric()->suffix(' €'),
+                Select::make('priority_id')
+                    ->label('Final activity')
+                    ->placeholder('None')
+                    ->native(false)
+                    ->searchable()
+                    ->options(function (Get $get): array {
+                        $priorities = $get('priorities') ?? [];
+                        if (! is_array($priorities) || empty($priorities)) {
+                            return [];
+                        }
+                        $activityIds = collect($priorities)->pluck('activity_id')->filter()->unique()->all();
+                        $activityNames = Activity::whereIn('id', $activityIds)->pluck('name', 'id');
+                        $options = [];
+                        foreach (array_values($priorities) as $index => $priority) {
+                            if (empty($priority['id']) || empty($priority['activity_id'])) {
+                                continue;
+                            }
+                            $activityId   = $priority['activity_id'];
+                            $activityName = $activityNames[$activityId] ?? 'None';
+                            $options[$priority['id']] = ($index + 1) . ': ' . $activityName;
+                        }
+                        return $options;
+                    })
+                    ->disabled(function (Get $get): bool {
+                        $priorities = $get('priorities') ?? [];
+                        if (!is_array($priorities) || empty($priorities)) {
+                            return true;
+                        }
+                        return !collect($priorities)->contains(fn ($priority) => !empty($priority['id']));
+                    }),
                 Repeater::make('priorities')
                     ->label('Priorities')
                     ->relationship('priorities')
@@ -210,36 +240,6 @@ class VoterForm
                     })
                     ->itemNumbers(false)
                     ->collapsible(),
-                Select::make('priority_id')
-                    ->label('Final activity')
-                    ->placeholder('None')
-                    ->native(false)
-                    ->searchable()
-                    ->options(function (Get $get): array {
-                        $priorities = $get('priorities') ?? [];
-                        if (! is_array($priorities) || empty($priorities)) {
-                            return [];
-                        }
-                        $activityIds = collect($priorities)->pluck('activity_id')->filter()->unique()->all();
-                        $activityNames = Activity::whereIn('id', $activityIds)->pluck('name', 'id');
-                        $options = [];
-                        foreach (array_values($priorities) as $index => $priority) {
-                            if (empty($priority['id']) || empty($priority['activity_id'])) {
-                                continue;
-                            }
-                            $activityId   = $priority['activity_id'];
-                            $activityName = $activityNames[$activityId] ?? 'None';
-                            $options[$priority['id']] = ($index + 1) . ': ' . $activityName;
-                        }
-                        return $options;
-                    })
-                    ->disabled(function (Get $get): bool {
-                        $priorities = $get('priorities') ?? [];
-                        if (!is_array($priorities) || empty($priorities)) {
-                            return true;
-                        }
-                        return !collect($priorities)->contains(fn ($priority) => !empty($priority['id']));
-                    })
             ]);
     }
 

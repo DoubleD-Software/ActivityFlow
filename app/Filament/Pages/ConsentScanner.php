@@ -9,9 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class ConsentScanner extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
-    protected static ?string $navigationLabel = 'Consent Scanner';
-    protected static ?string $title = 'Consent Scanner';
+    protected static string|null|\BackedEnum $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
     protected string $view = 'filament.pages.consent-scanner';
 
     public function getConsentSyncData(): array
@@ -20,7 +18,6 @@ class ConsentScanner extends Page
             ->leftJoin('voter_priorities', 'voter_priorities.id', '=', 'voters.priority_id')
             ->leftJoin('activities', 'activities.id', '=', 'voter_priorities.activity_id')
             ->select('voters.code', 'voters.consent_received_at', 'activities.name as activity_name')
-            ->orderBy('voters.code')
             ->get();
 
         $data = $rows->map(fn ($row) => [

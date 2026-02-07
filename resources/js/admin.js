@@ -848,7 +848,6 @@ window.consentScanner = function ($wire) {
         pushing: false,
         syncError: '',
         isSynced: false,
-        statusTitle: '',
         statusMessage: '',
         statusCode: '',
         statusActivity: '',
@@ -860,8 +859,7 @@ window.consentScanner = function ($wire) {
             this.focusInput();
         },
 
-        setStatus(mode, title, message, code = '', activity = '') {
-            this.statusTitle = title;
+        setStatus(mode, message, code = '', activity = '') {
             this.statusMessage = message;
             this.statusCode = code;
             this.statusActivity = activity;
@@ -870,20 +868,19 @@ window.consentScanner = function ($wire) {
 
         statusClassFor(mode) {
             if (mode === 'success') {
-                return 'bg-emerald-600 text-white border-emerald-700';
+                return 'bg-emerald-600 text-white';
             }
             if (mode === 'warning') {
-                return 'bg-amber-300 text-amber-950 border-amber-400';
+                return 'bg-amber-300 text-amber-950';
             }
-            return 'bg-rose-600 text-white border-rose-700';
+            return 'bg-rose-600 text-white';
         },
 
         setNeedsSyncStatus() {
             this.isSynced = false;
             this.setStatus(
                 'error',
-                'Please synchronize before scanning',
-                'Sync from server to load codes before scanning.',
+                'Not synchronized. Sync before scanning.',
             );
         },
 
@@ -892,7 +889,7 @@ window.consentScanner = function ($wire) {
         },
 
         startAutoSync() {
-            setInterval(() => this.pushPending(), 10000);
+            setInterval(() => this.pushPending(), 5000);
         },
 
         async syncFromServer() {
@@ -945,7 +942,7 @@ window.consentScanner = function ($wire) {
                 this.isSynced = true;
                 this.syncSessionSent = 0;
                 this.syncSessionTotal = this.pendingSync.length;
-                this.setStatus('warning', 'Ready to scan', 'Waiting for barcode input.');
+                this.setStatus('warning', 'Waiting for barcode input.');
                 this.focusInput();
             } catch (err) {
                 this.syncError = 'Failed to sync from server.';
@@ -971,7 +968,7 @@ window.consentScanner = function ($wire) {
 
             const record = this.records[code];
             if (!record) {
-                this.setStatus('error', 'Code not found', 'No matching record on server.', code);
+                this.setStatus('error', 'Code not found on server.', code);
                 this.focusInput();
                 return;
             }
@@ -986,9 +983,9 @@ window.consentScanner = function ($wire) {
 
             const activityName = record.activity || 'Unassigned';
             if (wasReceived) {
-                this.setStatus('warning', 'Consent already received', 'Timestamp will be updated.', code, activityName);
+                this.setStatus('warning', 'Code already scanned. Updating timestamp.', code, activityName);
             } else {
-                this.setStatus('success', 'Consent received', 'Queued for sync.', code, activityName);
+                this.setStatus('success', '', code, activityName);
             }
 
             this.pendingSync.push(code);
@@ -1009,27 +1006,24 @@ window.consentScanner = function ($wire) {
             const pending = this.pendingSync.slice();
             this.pendingSync = [];
 
-            try {
-                const uniqueCodes = [...new Set(pending)];
-                const res = await $wire.syncConsentCodes(uniqueCodes);
-                if (!res || res.status !== 'ok') {
-                    throw new Error('Sync failed');
-                }
-
-                for (const code of uniqueCodes) {
-                    if (this.records[code]) {
-                        this.records[code].received = true;
-                    }
-                }
-
-                this.syncSessionSent += pending.length;
-                this.syncError = '';
-            } catch (err) {
+            const uniqueCodes = [...new Set(pending)];
+            const res = await $wire.syncConsentCodes(uniqueCodes);
+            if (!res || res.status !== 'ok') {
                 this.pendingSync = pending.concat(this.pendingSync);
                 this.syncError = 'Sync failed, will retry.';
-            } finally {
                 this.pushing = false;
+                return;
             }
+
+            for (const code of uniqueCodes) {
+                if (this.records[code]) {
+                    this.records[code].received = true;
+                }
+            }
+
+            this.syncSessionSent += pending.length;
+            this.syncError = '';
+            this.pushing = false;
         },
     }
 }

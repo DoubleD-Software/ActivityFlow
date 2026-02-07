@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Widgets\ActivityStatsChart;
+use App\Filament\Widgets\ConsentPaymentChart;
 use App\Filament\Widgets\FinalDistributionChart;
 use App\Filament\Widgets\StatsOverview;
 use App\Filament\Widgets\VoterStatsChart;
@@ -29,7 +30,7 @@ class Dashboard extends BaseDashboard
                     ->schema(fn (): array => $this->getWidgetsSchemaComponents(
                         $this->getGeneralStatisticsWidgets()
                     )),
-                Text::make('Voter statistics')
+                Text::make('Priority statistics')
                     ->size('lg')
                     ->color('secondary')
                     ->weight('bold'),
@@ -50,7 +51,6 @@ class Dashboard extends BaseDashboard
     protected function getVoterStatisticsWidgets(): array
     {
         return [
-            FinalDistributionChart::make(),
             ...collect([0, 1]) // TODO use priorities count
                 ->map(fn (int $priority) => ActivityStatsChart::make([
                     'priority' => $priority,
@@ -62,7 +62,9 @@ class Dashboard extends BaseDashboard
     protected function getGeneralStatisticsWidgets(): array
     {
         return [
+            FinalDistributionChart::make(),
             VoterStatsChart::make(),
+            ConsentPaymentChart::make(),
         ];
     }
 

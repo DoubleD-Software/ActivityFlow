@@ -13,10 +13,7 @@ class VoterStatsChart extends ChartWidget
 
     protected function getData(): array
     {
-        $paid = Voter::whereNotNull('paid_at')->count();
-        $voted = Voter::whereNotNull('voted_at')
-            ->whereNull('paid_at')
-            ->count();
+        $voted = Voter::whereNotNull('voted_at')->count();
         $notVoted = Voter::whereNull('voted_at')->count();
         return [
             'datasets' => [
@@ -24,17 +21,15 @@ class VoterStatsChart extends ChartWidget
                     'data' => [
                         $notVoted,
                         $voted,
-                        $paid,
                     ],
                     'backgroundColor' => [
                         '#f87171',
                         '#60a5fa',
-                        '#34d399',
                     ],
                     'borderWidth' => 0,
                 ],
             ],
-            'labels' => ['Not voted', 'Voted', 'Paid'],
+            'labels' => ['Not voted', 'Voted'],
         ];
     }
 

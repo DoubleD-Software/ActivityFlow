@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 class ConsentScanner extends Page
 {
     protected static string|null|\BackedEnum $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
+    protected static string|null|\UnitEnum $navigationGroup = 'Management';
     protected string $view = 'filament.pages.consent-scanner';
 
     public function getConsentSyncData(): array

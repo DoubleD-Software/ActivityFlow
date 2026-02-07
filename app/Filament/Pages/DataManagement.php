@@ -18,6 +18,7 @@ use stdClass;
 class DataManagement extends Page
 {
     protected static string|null|\BackedEnum $navigationIcon = Heroicon::OutlinedCog6Tooth;
+    protected static string|null|\UnitEnum $navigationGroup = 'Management';
     protected string $view = 'filament.pages.data-management';
 
     public function checkCodes(array $codes): array

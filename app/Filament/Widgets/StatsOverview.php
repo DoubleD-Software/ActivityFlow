@@ -16,20 +16,25 @@ class StatsOverview extends StatsOverviewWidget
     {
         $totalVoters = Voter::count();
 
-        [$paidChart, $totalPaid]   = $this->buildChartData('paid_at');
+        [$paidChart, $totalPaid] = $this->buildChartData('paid_at');
         [$votedChart, $totalVoted] = $this->buildChartData('voted_at');
+        [$consentChart, $totalConsent] = $this->buildChartData('consent_received_at');
 
         $percentageVoted = $totalVoters > 0 ? ($totalVoted / $totalVoters) * 100 : 0;
-        $percentagePaidOfVoted = $totalVoted > 0 ? ($totalPaid / $totalVoted) * 100 : 0;
+        $percentagePaidOfVoted = $totalVoters > 0 ? ($totalPaid / $totalVoters) * 100 : 0;
+        $percentageConsent = $totalVoters > 0 ? ($totalConsent / $totalVoters) * 100 : 0;
 
         return [
             Stat::make('Registered voters', $totalVoters),
-            Stat::make('Voted voters', sprintf('%d (%d%%)', $totalVoted, round($percentageVoted)))
+            Stat::make('Voted', sprintf('%d (%d%%)', $totalVoted, round($percentageVoted)))
                 ->chart($votedChart)
                 ->color('primary'),
-            Stat::make('Paid voters', sprintf('%d (%d%%)', $totalPaid, round($percentagePaidOfVoted)))
+            Stat::make('Paid', sprintf('%d (%d%%)', $totalPaid, round($percentagePaidOfVoted)))
                 ->chart($paidChart)
                 ->color('success'),
+            Stat::make('Consent', sprintf('%d (%d%%)', $totalConsent, round($percentageConsent)))
+                ->chart($consentChart)
+                ->color('primary'),
         ];
     }
 

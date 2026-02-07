@@ -7,19 +7,61 @@ use App\Filament\Widgets\FinalDistributionChart;
 use App\Filament\Widgets\StatsOverview;
 use App\Filament\Widgets\VoterStatsChart;
 use Filament\Pages\Dashboard as BaseDashboard;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Text;
 
 class Dashboard extends BaseDashboard
 {
-    public function getWidgets(): array
+    public function content(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Grid::make($this->getColumns())
+                    ->schema(fn (): array => $this->getWidgetsSchemaComponents(
+                        $this->getOverviewWidgets()
+                    )),
+                Text::make('General statistics')
+                    ->size('lg')
+                    ->color('secondary')
+                    ->weight('bold'),
+                Grid::make($this->getColumns())
+                    ->schema(fn (): array => $this->getWidgetsSchemaComponents(
+                        $this->getGeneralStatisticsWidgets()
+                    )),
+                Text::make('Voter statistics')
+                    ->size('lg')
+                    ->color('secondary')
+                    ->weight('bold'),
+                Grid::make($this->getColumns())
+                    ->schema(fn (): array => $this->getWidgetsSchemaComponents(
+                        $this->getVoterStatisticsWidgets()
+                    )),
+            ]);
+    }
+
+    protected function getOverviewWidgets(): array
     {
         return [
             StatsOverview::make(),
+        ];
+    }
+
+    protected function getVoterStatisticsWidgets(): array
+    {
+        return [
             FinalDistributionChart::make(),
             ...collect([0, 1]) // TODO use priorities count
                 ->map(fn (int $priority) => ActivityStatsChart::make([
                     'priority' => $priority,
                 ]))
                 ->all(),
+        ];
+    }
+
+    protected function getGeneralStatisticsWidgets(): array
+    {
+        return [
             VoterStatsChart::make(),
         ];
     }

@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx'
 import { $typst } from '@myriaddreamin/typst.ts/dist/esm/contrib/snippet.mjs';
 import compilerWasmUrl from '@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm?url';
 import rendererWasmUrl from '@myriaddreamin/typst-ts-renderer/pkg/typst_ts_renderer_bg.wasm?url';
@@ -10,250 +9,15 @@ import {disableDefaultFontAssets} from "@myriaddreamin/typst.ts/options.init";
 
 const STORAGE_KEY = 'votersExport';
 
-function autoFitCols(aoa, min = 8, max = 60) {
-    const colCount = Math.max(0, ...aoa.map(r => (r ? r.length : 0)));
-    return Array.from({ length: colCount }, (_, i) => {
-        const w = Math.max(0, ...aoa.map(r => (r?.[i] ?? '').toString().length));
-        return { wch: Math.min(max, Math.max(min, w + 2)) };
-    });
-}
-
 window.excelUpload = function ($wire) {
     return {
         localVoters: [], localCount: 0,
 
         classOptions: [], selectedClass: '__all', pdfError: '', // for PDF export
 
-        selectedClasses: [], maxPriorities: 2, // TODO priorities; for aggregated export
-
-        activities: [], selectedActivityId: null, // Activity export
+        activities: [], // Activity export
         distributionStatus: '', distributionError: '', distributionFailedCodes: [], fallbackActivityId: null, // distribution
         debugActivitySelection: '__phase1', debugExportSource: false, debugStatus: '', debugError: '', // debug pdf
-
-        codesForClass(cls) {
-            const normalized = cls || 'Unknown';
-            return this.localVoters
-                .filter(v => (v.class || 'Unknown') === normalized)
-                .map(v => v.code);
-        },
-
-        async exportAggregatedExcel() {
-            if (!this.localVoters.length) {
-                alert('No voters in local storage. Import or generate first.');
-                return;
-            }
-
-            const classes = (Array.isArray(this.selectedClasses) && this.selectedClasses.length)
-                ? this.selectedClasses
-                : this.classOptions;
-
-            if (!classes.length) {
-                alert('No classes to export.');
-                return;
-            }
-
-            const buckets = classes.map((cls, idx) => ({ // anonymize classes
-                classId: String(idx),
-                codes: this.codesForClass(cls),
-            })).filter(b => b.codes && b.codes.length);
-
-            if (!buckets.length) {
-                alert('No voters found for the selected classes.');
-                return;
-            }
-
-            const res = await $wire.getExportData(buckets, this.maxPriorities);
-            if (!res || res.status !== 'ok') {
-                alert('Unexpected response from server while preparing export.');
-                return;
-            }
-
-            const activities = res.activities || [];
-            const priCount = res.maxPriorities || this.maxPriorities || 2;
-            const votersByCode = res.votersByCode || {};
-            const classIdToName = new Map(classes.map((cls, idx) => [String(idx), cls]));
-            const headerTop = ['', '', '', ''];
-            const headerBottom = ['Name', 'Total', 'Voted', 'Paid'];
-
-            if (activities.length > 0) {
-                headerTop.push('Final Activity', ...Array(activities.length - 1));
-                headerBottom.push(...activities);
-            }
-
-            for (let p = 1; p <= priCount; p++) {
-                if (activities.length > 0) {
-                    headerTop.push(`Priority ${p}`, ...Array(activities.length - 1));
-                    headerBottom.push(...activities);
-                }
-            }
-
-            const classesRows = [headerTop, headerBottom];
-            for (const row of res.classesRows || []) {
-                const displayName = classIdToName.get(String(row.classId)) ?? String(row.classId);
-                const line = [displayName, row.total, row.voted, row.paid];
-                for (const act of activities) line.push((row.final && row.final[act]) ?? 0);
-                for (let p = 0; p < priCount; p++) {
-                    const grp = (row.priorities && row.priorities[p]) || {};
-                    for (const act of activities) line.push(grp[act] ?? 0);
-                }
-                classesRows.push(line);
-            }
-
-            classesRows.push([]);
-            const t = res.totalRow;
-            if (t) {
-                const totalLine = ['Total', t.total, t.voted, t.paid];
-                for (const act of activities) totalLine.push((t.final && t.final[act]) ?? 0);
-                for (let p = 0; p < priCount; p++) {
-                    const grp = (t.priorities && t.priorities[p]) || {};
-                    for (const act of activities) totalLine.push(grp[act] ?? 0);
-                }
-                classesRows.push(totalLine);
-            }
-
-            const votersHeader = ['Code', 'Name', 'Class', 'Voted', 'Paid', 'Final Activity'];
-            for (let p = 1; p <= priCount; p++) votersHeader.push(`Priority ${p}`);
-            const votersRows = [votersHeader];
-            const classesSet = new Set(classes);
-            const targetVoters = this.localVoters.filter(v => classesSet.has(v.class || ''));
-            const sortedVoters = [...targetVoters].sort((a, b) => {
-                const aInfo = votersByCode[a.code] || {};
-                const bInfo = votersByCode[b.code] || {};
-                const aVoted = aInfo.voted ? 1 : 0;
-                const bVoted = bInfo.voted ? 1 : 0;
-                if (aVoted !== bVoted) return bVoted - aVoted;
-                const cCmp = (a.class || '').localeCompare(b.class || '');
-                if (cCmp !== 0) return cCmp;
-                const nCmp = (a.name || '').localeCompare(b.name || '');
-                if (nCmp !== 0) return nCmp;
-                return (a.code || '').localeCompare(b.code || '');
-            });
-
-            for (const v of sortedVoters) {
-                const info = votersByCode[v.code] || {};
-                const line = [
-                    v.code ?? '',
-                    v.name ?? '',
-                    v.class ?? '',
-                    info.voted ? 'Yes' : 'No',
-                    info.paid ? 'Yes' : 'No',
-                    info.final ?? '',
-                ];
-                const ps = Array.isArray(info.priorities) ? info.priorities : [];
-                for (let p = 0; p < priCount; p++) line.push(ps[p] ?? '');
-                votersRows.push(line);
-            }
-
-            const worksheetClasses = XLSX.utils.aoa_to_sheet(classesRows);
-            worksheetClasses['!cols'] = autoFitCols(classesRows);
-            const worksheetVoters = XLSX.utils.aoa_to_sheet(votersRows);
-            worksheetVoters['!cols'] = autoFitCols(votersRows);
-            const workbook = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(workbook, worksheetClasses, 'Classes');
-            XLSX.utils.book_append_sheet(workbook, worksheetVoters, 'Voters');
-            const now = new Date();
-            const pad = (n) => n.toString().padStart(2, '0');
-            const formatted = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
-
-            XLSX.writeFile(workbook, `export_${formatted}.xlsx`);
-        },
-
-        async exportActivityExcel() {
-            const activityId = this.selectedActivityId ? parseInt(this.selectedActivityId) : null;
-            if (!activityId || Number.isNaN(activityId)) {
-                alert('Please select an activity.');
-                return;
-            }
-
-            const res = await $wire.getActivityExportData(activityId);
-            if (!res || res.status !== 'ok' || !res.activity) {
-                alert('Unexpected response from server while preparing activity export.');
-                return;
-            }
-
-            const activity = res.activity;
-            const fields = Array.isArray(res.fields) ? res.fields : [];
-            const overview = res.overview || { totalFinal: 0, paid: 0, fieldCounts: {} };
-            const fieldCounts = overview.fieldCounts || {};
-            const votersByCode = res.votersByCode || {};
-
-            const headerTop = ['', '', ''];
-            const headerBottom = ['Activity', 'Total', 'Paid'];
-            for (const f of fields) {
-                const opts = Array.isArray(f.options) ? f.options : [];
-                if (opts.length > 0) {
-                    headerTop.push(f.label, ...Array(opts.length - 1).fill(''));
-                    headerBottom.push(...opts.map(o => o.label ?? ''));
-                    if (!f.required) {
-                        headerTop.push('');
-                        headerBottom.push('None selected');
-                    }
-                }
-            }
-            const overviewRows = [headerTop, headerBottom];
-            const line = [activity.name ?? '', overview.totalFinal ?? 0, overview.paid ?? 0];
-            for (const f of fields) {
-                const fc = fieldCounts[f.id] || { options: {}, unset: 0 };
-                const opts = Array.isArray(f.options) ? f.options : [];
-                for (const o of opts) {
-                    const idx = typeof o.index === 'number' ? o.index : parseInt(o.index);
-                    line.push((fc.options && fc.options[idx]) ? fc.options[idx] : 0);
-                }
-                if (!f.required) {
-                    line.push(fc.unset ?? 0);
-                }
-            }
-            overviewRows.push(line);
-
-            const localByCode = new Map(this.localVoters.map(v => [v.code, v]));
-            const codes = Object.keys(votersByCode);
-            const students = codes.map(code => {
-                const info = votersByCode[code] || {};
-                const local = localByCode.get(code) || {};
-                return {
-                    code,
-                    name: local.name || '',
-                    class: local.class || '',
-                    paid: !!info.paid,
-                    answers: info.answers || {},
-                };
-            });
-
-            students.sort((a, b) => {
-                if (a.paid !== b.paid) return a.paid ? -1 : 1; // paid first
-                const cCmp = (a.class || '').localeCompare(b.class || '');
-                if (cCmp !== 0) return cCmp;
-                const nCmp = (a.name || '').localeCompare(b.name || '');
-                if (nCmp !== 0) return nCmp;
-                return (a.code || '').localeCompare(b.code || '');
-            });
-
-            const voterHeader = ['Code', 'Name', 'Class', 'Paid'];
-            for (const f of fields) voterHeader.push(f.label);
-            const voterRows = [voterHeader];
-            for (const s of students) {
-                const row = [s.code, s.name, s.class, s.paid ? 'Yes' : 'No'];
-                for (const f of fields) {
-                    const ans = s.answers ? s.answers[f.id] : null;
-                    row.push(ans && ans.label ? ans.label : '');
-                }
-                voterRows.push(row);
-            }
-
-            const wsOverview = XLSX.utils.aoa_to_sheet(overviewRows);
-            wsOverview['!cols'] = autoFitCols(overviewRows);
-            const wsVoters = XLSX.utils.aoa_to_sheet(voterRows);
-            wsVoters['!cols'] = autoFitCols(voterRows);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, wsOverview, 'Activity');
-            XLSX.utils.book_append_sheet(wb, wsVoters, 'Voters');
-
-            const now = new Date();
-            const pad = (n) => n.toString().padStart(2, '0');
-            const formatted = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
-            const safeName = (activity.name || 'activity').replace(/[^A-Za-z0-9_-]+/g, '_');
-            XLSX.writeFile(wb, `activity_export_${safeName}_${formatted}.xlsx`);
-        },
 
         async distributePriorities() {
             const activityId = this.fallbackActivityId ? parseInt(this.fallbackActivityId) : null;
@@ -329,9 +93,8 @@ window.excelUpload = function ($wire) {
                 const acts = await $wire.getActivitiesList();
                 const list = Array.isArray(acts?.activities) ? acts.activities : [];
                 this.activities = list;
-                if (list.length) {
-                    if (!this.selectedActivityId) this.selectedActivityId = list[0].id;
-                    if (!this.fallbackActivityId) this.fallbackActivityId = list[0].id;
+                if (list.length && !this.fallbackActivityId) {
+                    this.fallbackActivityId = list[0].id;
                 }
             } catch (_) {}
         },

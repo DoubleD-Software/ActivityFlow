@@ -54,7 +54,7 @@ class Statistics extends Page
             ->values();
         $rows = DB::table('voters')
             ->whereIn('code', $codes->all())
-            ->select('id', 'code', 'voted_at', 'paid_at', 'priority_id')
+            ->select('id', 'code', 'voted_at', 'paid_at', 'consent_received_at', 'priority_id')
             ->get();
         $byCode = $rows->keyBy('code');
         $voterIds = $rows->pluck('id')->filter()->values();
@@ -93,6 +93,7 @@ class Statistics extends Page
             'total' => 0,
             'voted' => 0,
             'paid' => 0,
+            'consent' => 0,
             'final' => array_fill_keys($activities, 0),
             'priorities' => array_fill(0, max(1, $maxPriorities), array_fill_keys($activities, 0)),
         ];
@@ -101,7 +102,7 @@ class Statistics extends Page
             $classId = $bucket['classId'];
             $codesForClass = collect($bucket['codes']);
             $total = $codesForClass->count();
-            $voted = 0; $paid = 0;
+            $voted = 0; $paid = 0; $consent = 0;
             $finalCounts = array_fill_keys($activities, 0);
             $priorityCounts = array_fill(0, max(1, $maxPriorities), array_fill_keys($activities, 0));
             foreach ($codesForClass as $code) {
@@ -109,6 +110,7 @@ class Statistics extends Page
                 if ($row) {
                     if (!is_null($row->voted_at)) $voted++;
                     if (!is_null($row->paid_at)) $paid++;
+                    if (!is_null($row->consent_received_at)) $consent++;
                     if (!is_null($row->priority_id)) {
                         $fa = $finalActivitiesByPriorityId->get($row->priority_id);
                         if ($fa && isset($finalCounts[$fa->activity_name])) {
@@ -132,6 +134,7 @@ class Statistics extends Page
                 'total' => $total,
                 'voted' => $voted,
                 'paid' => $paid,
+                'consent' => $consent,
                 'final' => $finalCounts,
                 'priorities' => $priorityCounts,
             ];
@@ -139,6 +142,7 @@ class Statistics extends Page
             $totalAccumulator['total'] += $total;
             $totalAccumulator['voted'] += $voted;
             $totalAccumulator['paid'] += $paid;
+            $totalAccumulator['consent'] += $consent;
             foreach ($finalCounts as $an => $cnt) {
                 $totalAccumulator['final'][$an] += $cnt;
             }
@@ -154,6 +158,7 @@ class Statistics extends Page
             $row = $byCode->get($code);
             $voted = $row && !is_null($row->voted_at);
             $paid = $row && !is_null($row->paid_at);
+            $consent = $row && !is_null($row->consent_received_at);
             $finalActivity = '';
             if ($row && !is_null($row->priority_id)) {
                 $fa = $finalActivitiesByPriorityId->get($row->priority_id);
@@ -173,6 +178,7 @@ class Statistics extends Page
             $votersByCode[$code] = [
                 'voted' => $voted,
                 'paid' => $paid,
+                'consent' => $consent,
                 'final' => $finalActivity,
                 'priorities' => $priorityNames,
             ];
@@ -226,16 +232,19 @@ class Statistics extends Page
         $finalRows = DB::table('voters')
             ->join('voter_priorities', 'voter_priorities.id', '=', 'voters.priority_id')
             ->where('voter_priorities.activity_id', $activityId)
-            ->select('voters.id as voter_id', 'voters.code', 'voters.paid_at', 'voters.priority_id')
+            ->select('voters.id as voter_id', 'voters.code', 'voters.paid_at', 'voters.consent_received_at', 'voters.priority_id')
             ->get();
         $totalFinal = $finalRows->count();
         $paidCount = $finalRows->filter(fn ($r) => !is_null($r->paid_at))->count();
+        $consentCount = $finalRows->filter(fn ($r) => !is_null($r->consent_received_at))->count();
         $priorityIds = $finalRows->pluck('priority_id')->filter()->unique()->values();
         $priorityIdToCode = [];
         $codeToPaid = [];
+        $codeToConsent = [];
         foreach ($finalRows as $r) {
             $priorityIdToCode[(int) $r->priority_id] = (string) $r->code;
             $codeToPaid[(string) $r->code] = !is_null($r->paid_at);
+            $codeToConsent[(string) $r->code] = !is_null($r->consent_received_at);
         }
 
         $fieldRows = DB::table('activity_fields')
@@ -322,6 +331,7 @@ class Statistics extends Page
             }
             $votersByCode[$code] = [
                 'paid' => !is_null($r->paid_at),
+                'consent' => !is_null($r->consent_received_at),
                 'answers' => $answers,
             ];
         }
@@ -344,6 +354,7 @@ class Statistics extends Page
             'overview' => [
                 'totalFinal' => $totalFinal,
                 'paid' => $paidCount,
+                'consent' => $consentCount,
                 'fieldCounts' => $fieldCounts,
             ],
             'votersByCode' => $votersByCode,

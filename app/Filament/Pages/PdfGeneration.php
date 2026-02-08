@@ -11,11 +11,12 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
-class Pdf extends Page
+class PdfGeneration extends Page
 {
     protected static string|null|\BackedEnum $navigationIcon = Heroicon::OutlinedDocumentText;
     protected static string|null|\UnitEnum $navigationGroup = 'Management';
-    protected static ?string $navigationLabel = 'PDF';
+    protected static ?string $navigationLabel = 'PDF Generation';
+    protected static ?string $title = 'PDF Generation';
     protected string $view = 'filament.pages.pdf';
 
     public function getPhase1Template(): string

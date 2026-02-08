@@ -98,8 +98,8 @@ window.statisticsManager = function ($wire) {
             const priCount = res.maxPriorities || this.maxPriorities || 2;
             const votersByCode = res.votersByCode || {};
             const classIdToName = new Map(classes.map((cls, idx) => [String(idx), cls]));
-            const headerTop = ['', '', '', ''];
-            const headerBottom = ['Name', 'Total', 'Voted', 'Paid'];
+            const headerTop = ['', '', '', '', ''];
+            const headerBottom = ['Name', 'Total', 'Voted', 'Paid', 'Consent'];
 
             if (activities.length > 0) {
                 headerTop.push('Final Activity', ...Array(activities.length - 1));
@@ -116,7 +116,7 @@ window.statisticsManager = function ($wire) {
             const classesRows = [headerTop, headerBottom];
             for (const row of res.classesRows || []) {
                 const displayName = classIdToName.get(String(row.classId)) ?? String(row.classId);
-                const line = [displayName, row.total, row.voted, row.paid];
+                const line = [displayName, row.total, row.voted, row.paid, row.consent ?? 0];
                 for (const act of activities) line.push((row.final && row.final[act]) ?? 0);
                 for (let p = 0; p < priCount; p++) {
                     const grp = (row.priorities && row.priorities[p]) || {};
@@ -128,7 +128,7 @@ window.statisticsManager = function ($wire) {
             classesRows.push([]);
             const t = res.totalRow;
             if (t) {
-                const totalLine = ['Total', t.total, t.voted, t.paid];
+                const totalLine = ['Total', t.total, t.voted, t.paid, t.consent];
                 for (const act of activities) totalLine.push((t.final && t.final[act]) ?? 0);
                 for (let p = 0; p < priCount; p++) {
                     const grp = (t.priorities && t.priorities[p]) || {};
@@ -137,7 +137,7 @@ window.statisticsManager = function ($wire) {
                 classesRows.push(totalLine);
             }
 
-            const votersHeader = ['Code', 'Name', 'Class', 'Voted', 'Paid', 'Final Activity'];
+            const votersHeader = ['Code', 'Name', 'Class', 'Voted', 'Paid', 'Consent', 'Final Activity'];
             for (let p = 1; p <= priCount; p++) votersHeader.push(`Priority ${p}`);
             const votersRows = [votersHeader];
             const classesSet = new Set(classes);
@@ -163,6 +163,7 @@ window.statisticsManager = function ($wire) {
                     v.class ?? '',
                     info.voted ? 'Yes' : 'No',
                     info.paid ? 'Yes' : 'No',
+                    info.consent ? 'Yes' : 'No',
                     info.final ?? '',
                 ];
                 const ps = Array.isArray(info.priorities) ? info.priorities : [];
@@ -199,12 +200,12 @@ window.statisticsManager = function ($wire) {
 
             const activity = res.activity;
             const fields = Array.isArray(res.fields) ? res.fields : [];
-            const overview = res.overview || { totalFinal: 0, paid: 0, fieldCounts: {} };
+            const overview = res.overview || { totalFinal: 0, paid: 0, consent: 0, fieldCounts: {} };
             const fieldCounts = overview.fieldCounts || {};
             const votersByCode = res.votersByCode || {};
 
-            const headerTop = ['', '', ''];
-            const headerBottom = ['Activity', 'Total', 'Paid'];
+            const headerTop = ['', '', '', ''];
+            const headerBottom = ['Activity', 'Total', 'Paid', 'Consent'];
             for (const f of fields) {
                 const opts = Array.isArray(f.options) ? f.options : [];
                 if (opts.length > 0) {
@@ -217,7 +218,7 @@ window.statisticsManager = function ($wire) {
                 }
             }
             const overviewRows = [headerTop, headerBottom];
-            const line = [activity.name ?? '', overview.totalFinal ?? 0, overview.paid ?? 0];
+            const line = [activity.name ?? '', overview.totalFinal ?? 0, overview.paid ?? 0, overview.consent ?? 0];
             for (const f of fields) {
                 const fc = fieldCounts[f.id] || { options: {}, unset: 0 };
                 const opts = Array.isArray(f.options) ? f.options : [];
@@ -241,6 +242,7 @@ window.statisticsManager = function ($wire) {
                     name: local.name || '',
                     class: local.class || '',
                     paid: !!info.paid,
+                    consent: !!info.consent,
                     answers: info.answers || {},
                 };
             });
@@ -254,11 +256,11 @@ window.statisticsManager = function ($wire) {
                 return (a.code || '').localeCompare(b.code || '');
             });
 
-            const voterHeader = ['Code', 'Name', 'Class', 'Paid'];
+            const voterHeader = ['Code', 'Name', 'Class', 'Paid', 'Consent'];
             for (const f of fields) voterHeader.push(f.label);
             const voterRows = [voterHeader];
             for (const s of students) {
-                const row = [s.code, s.name, s.class, s.paid ? 'Yes' : 'No'];
+                const row = [s.code, s.name, s.class, s.paid ? 'Yes' : 'No', s.consent ? 'Yes' : 'No'];
                 for (const f of fields) {
                     const ans = s.answers ? s.answers[f.id] : null;
                     row.push(ans && ans.label ? ans.label : '');

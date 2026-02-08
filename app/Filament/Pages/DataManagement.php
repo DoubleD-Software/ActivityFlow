@@ -5,16 +5,21 @@ namespace App\Filament\Pages;
 use App\Enums\ActivityFieldType;
 use App\Settings\GeneralSettings;
 use Filament\Actions\Action;
+use Filament\Schemas\Components\Actions as SchemaActions;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Filament\Support\Enums\Alignment;
+use Filament\Support\Enums\Size;
 use Illuminate\Support\Facades\DB;
 
 class DataManagement extends Page
 {
     protected static string|null|\BackedEnum $navigationIcon = Heroicon::OutlinedCog6Tooth;
     protected static string|null|\UnitEnum $navigationGroup = 'Management';
-    protected string $view = 'filament.pages.data-management';
 
     public function deleteAllCodes(): void
     {
@@ -25,76 +30,157 @@ class DataManagement extends Page
             ->send();
     }
 
-    protected function getHeaderActions(): array
+    public function content(Schema $schema): Schema
     {
-        return [
-            Action::make('deleteAllCodes')
-                ->label('Delete all codes')
-                ->icon('heroicon-m-trash')
-                ->color('danger')
-                ->requiresConfirmation()
-                ->modalHeading('Delete all codes?')
-                ->modalDescription('This will permanently delete all stored voter codes. This cannot be undone.')
-                ->modalSubmitActionLabel('Yes, delete everything')
-                ->action(function (): void {
-                    DB::table('voters')->delete();
+        return $schema->components([
+            Section::make('Distribution')
+                ->description('Assign final activities to voters based on their priorities.')
+                ->schema([
+                    SchemaActions::make([
+                        $this->distributeAction(),
+                    ])
+                        ->fullWidth()
+                        ->alignment(Alignment::Center),
+                ]),
+            Section::make('Reset & Delete')
+                ->description('Destructive actions that affect all voters.')
+                ->schema([
+                    SchemaActions::make([
+                        $this->resetAllDistributionsAction(),
+                        $this->resetAllVotesAction(),
+                        $this->deleteAllCodesAction(),
+                    ])
+                        ->fullWidth()
+                        ->alignment(Alignment::Center),
+                ]),
+        ]);
+    }
+
+    protected function distributeAction(): Action
+    {
+        return Action::make('distributePriorities')
+            ->label('Distribute priorities')
+            ->icon('heroicon-m-arrow-path')
+            ->size(Size::Large)
+            ->form([
+                Select::make('fallback_activity_id')
+                    ->label('Fallback activity')
+                    ->options(fn () => DB::table('activities')->orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable()
+                    ->required(),
+            ])
+            ->action(function (array $data): void {
+                $activityId = isset($data['fallback_activity_id'])
+                    ? (int) $data['fallback_activity_id']
+                    : null;
+                if (!$activityId) {
                     Notification::make()
-                        ->title('All codes deleted')
-                        ->success()
+                        ->title('Fallback activity required')
+                        ->danger()
                         ->send();
-                }),
-            Action::make('resetAllDistributions')
-                ->label('Reset all distributions')
-                ->icon('heroicon-m-arrow-path')
-                ->color('danger')
-                ->requiresConfirmation()
-                ->modalHeading('Reset all distributions?')
-                ->modalDescription('This will clear all final activity assignments for every voter. This cannot be undone.
-                    It isn\'t as destructive as deleting all codes, you can redistribute again afterwards.')
-                ->modalSubmitActionLabel('Yes, reset distributions')
-                ->action(function (): void {
-                    DB::table('voters')->update(['priority_id' => null]);
-                    DB::table('voter_priorities')
-                        ->whereIn('voter_id', function ($query) {
-                            $query->select('id')
-                                ->from('voters')
-                                ->whereNull('voted_at');
-                        })
-                        ->delete();
-                    // TODO consider deleting the priorities added as fallbacks to voters that vote but didn't get any of their choices
-                    // to basically go back to the way it was before distribution, but that would require a central amount of priorities
-                    // which will be added sometime in the future
-                    Notification::make()->title('All distributions reset')->success()->send();
-                }),
-            Action::make('resetAllVotes')
-                ->label('Reset all votes')
-                ->icon('heroicon-m-exclamation-triangle')
-                ->color('danger')
-                ->requiresConfirmation()
-                ->modalHeading('Reset all votes?')
-                ->modalDescription('This will clear all voting timestamps and priorities for every voter. This cannot
-                    be undone and is destructive.')
-                ->modalSubmitActionLabel('Yes, reset votes')
-                ->action(function (): void {
-                    DB::table('voters')->update(['voted_at' => null, 'priority_id' => null]);
-                    DB::table('voter_priorities')->truncate();
-                    Notification::make()->title('All votes reset')->success()->send();
-                }),
-        ];
+                    return;
+                }
+
+                $res = $this->distributePriorities($activityId);
+                if (!is_array($res) || ($res['status'] ?? 'error') !== 'ok') {
+                    $message = $res['message'] ?? 'Unexpected response while distributing priorities.';
+                    Notification::make()
+                        ->title('Distribution failed')
+                        ->danger()
+                        ->body($message)
+                        ->send();
+                    return;
+                }
+
+                $assigned = (int) ($res['assigned'] ?? 0);
+                $failed = (int) ($res['failed'] ?? 0);
+                $skipped = (int) ($res['skipped'] ?? 0);
+                $message = "Assigned {$assigned} voters. Failed: {$failed}.";
+                if ($skipped > 0) {
+                    $message .= " Skipped (already assigned): {$skipped}.";
+                }
+                $failedCodes = $res['failedCodes'] ?? [];
+                if (is_array($failedCodes) && count($failedCodes) > 0) {
+                    $list = array_slice($failedCodes, 0, 10);
+                    $suffix = count($failedCodes) > 10 ? '…' : '';
+                    $message .= ' Failed codes: ' . implode(', ', $list) . $suffix;
+                }
+
+                Notification::make()
+                    ->title('Distribution complete')
+                    ->success()
+                    ->body($message)
+                    ->send();
+            });
     }
 
-
-    public function getActivitiesList(): array
+    protected function deleteAllCodesAction(): Action
     {
-        $rows = DB::table('activities')
-            ->select('id', 'name')
-            ->orderBy('name')
-            ->get()
-            ->map(fn ($r) => ['id' => (int) $r->id, 'name' => (string) $r->name])
-            ->values()
-            ->all();
-        return ['status' => 'ok', 'activities' => $rows,];
+        return Action::make('deleteAllCodes')
+            ->label('Delete all codes')
+            ->icon('heroicon-m-trash')
+            ->color('danger')
+            ->size(Size::Large)
+            ->requiresConfirmation()
+            ->modalHeading('Delete all codes?')
+            ->modalDescription('This will permanently delete all stored voter codes. This cannot be undone.')
+            ->modalSubmitActionLabel('Yes, delete everything')
+            ->action(function (): void {
+                DB::table('voters')->delete();
+                Notification::make()
+                    ->title('All codes deleted')
+                    ->success()
+                    ->send();
+            });
     }
+
+    protected function resetAllDistributionsAction(): Action
+    {
+        return Action::make('resetAllDistributions')
+            ->label('Reset all distributions')
+            ->icon('heroicon-m-arrow-path')
+            ->color('danger')
+            ->size(Size::Large)
+            ->requiresConfirmation()
+            ->modalHeading('Reset all distributions?')
+            ->modalDescription('This will clear all final activity assignments for every voter. This cannot be undone.
+                    It isn\'t as destructive as deleting all codes, you can redistribute again afterwards.')
+            ->modalSubmitActionLabel('Yes, reset distributions')
+            ->action(function (): void {
+                DB::table('voters')->update(['priority_id' => null]);
+                DB::table('voter_priorities')
+                    ->whereIn('voter_id', function ($query) {
+                        $query->select('id')
+                            ->from('voters')
+                            ->whereNull('voted_at');
+                    })
+                    ->delete();
+                // TODO consider deleting the priorities added as fallbacks to voters that vote but didn't get any of their choices
+                // to basically go back to the way it was before distribution, but that would require a central amount of priorities
+                // which will be added sometime in the future
+                Notification::make()->title('All distributions reset')->success()->send();
+            });
+    }
+
+    protected function resetAllVotesAction(): Action
+    {
+        return Action::make('resetAllVotes')
+            ->label('Reset all votes')
+            ->icon('heroicon-m-exclamation-triangle')
+            ->color('danger')
+            ->size(Size::Large)
+            ->requiresConfirmation()
+            ->modalHeading('Reset all votes?')
+            ->modalDescription('This will clear all voting timestamps and priorities for every voter. This cannot
+                    be undone and is destructive.')
+            ->modalSubmitActionLabel('Yes, reset votes')
+            ->action(function (): void {
+                DB::table('voters')->update(['voted_at' => null, 'priority_id' => null]);
+                DB::table('voter_priorities')->truncate();
+                Notification::make()->title('All votes reset')->success()->send();
+            });
+    }
+
 
     public function distributePriorities(?int $fallbackActivityId = null): array
     {

@@ -75,6 +75,44 @@
             </div>
         </section>
         <section class="space-y-4 border-b pb-4">
+            <h2 class="font-bold text-xl">Import bank SSV</h2>
+            <input
+                type="file"
+                accept=".csv,.txt"
+                @change="loadBankSsv"
+                class="fi-input cursor-pointer"
+            />
+            <p class="mt-2">
+                <strong>Loaded rows:</strong>
+                <span x-text="bankImportCount"></span>
+            </p>
+            <button
+                type="button"
+                class="fi-btn fi-btn-primary"
+                @click="verifyBankPayments"
+                x-show="bankImportCount > 0"
+            >
+                Verify payments
+            </button>
+            <div class="mt-2 space-y-2" x-show="bankImportStatus || bankImportError">
+                <p class="text-success-600" x-show="bankImportStatus" x-text="bankImportStatus"></p>
+                <p class="text-danger-600" x-show="bankImportError" x-text="bankImportError"></p>
+                <template x-if="bankImportMismatches.length">
+                    <div>
+                        <p class="font-semibold text-warning-600">Mismatched amounts:</p>
+                        <ul class="list-disc list-inside text-xs">
+                            <template x-for="item in bankImportMismatches" :key="item.code">
+                                <li>
+                                    <span x-text="item.code"></span>
+                                    <span x-text="` paid ${formatBankAmount(item.paid)} vs expected ${formatBankAmount(item.expected)}`"></span>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+                </template>
+            </div>
+        </section>
+        <section class="space-y-4 border-b pb-4">
             <h2 class="font-bold text-lg">Generate PDF</h2>
             <p>
                 <strong>Locally stored voters:</strong>

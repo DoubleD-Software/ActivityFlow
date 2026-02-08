@@ -80,6 +80,9 @@ window.excelUpload = function ($wire) {
 
         localVoters: [], localCount: 0, validityStatus: '', missingOnServer: [], extraOnServer: [], // for import
 
+        bankImportRows: [], bankImportCount: 0, bankImportStatus: '', bankImportError: '',
+        bankImportImported: 0, bankImportMatched: 0, bankImportPaidCorrect: 0, bankImportMismatches: [], // bank import
+
         classOptions: [], selectedClass: '__all', pdfError: '', // for PDF export
 
         selectedClasses: [], maxPriorities: 2, // TODO priorities; for aggregated export
@@ -532,6 +535,156 @@ window.excelUpload = function ($wire) {
             this.validityStatus = '';
             this.missingOnServer = [];
             this.extraOnServer = [];
+        },
+
+        parseSsv(text) {
+            const rows = [];
+            let row = [];
+            let field = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < text.length; i++) {
+                const ch = text[i];
+
+                if (inQuotes) {
+                    if (ch === '"') {
+                        const next = text[i + 1];
+                        if (next === '"') {
+                            field += '"';
+                            i++;
+                        } else {
+                            inQuotes = false;
+                        }
+                    } else {
+                        field += ch;
+                    }
+                    continue;
+                }
+
+                if (ch === '"') {
+                    inQuotes = true;
+                    continue;
+                }
+
+                if (ch === ';') {
+                    row.push(field);
+                    field = '';
+                    continue;
+                }
+
+                if (ch === '\n' || ch === '\r') {
+                    if (ch === '\r' && text[i + 1] === '\n') i++;
+                    row.push(field);
+                    rows.push(row);
+                    row = [];
+                    field = '';
+                    continue;
+                }
+
+                field += ch;
+            }
+
+            if (field.length > 0 || row.length) {
+                row.push(field);
+                rows.push(row);
+            }
+
+            return rows;
+        },
+
+        async loadBankSsv(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const text = await file.text();
+            const rows = this.parseSsv(text);
+            if (!rows.length) {
+                this.bankImportRows = [];
+                this.bankImportCount = 0;
+                this.bankImportError = 'No rows found in file.';
+                this.bankImportStatus = '';
+                this.bankImportImported = 0;
+                this.bankImportMatched = 0;
+                this.bankImportPaidCorrect = 0;
+                this.bankImportMismatches = [];
+                return;
+            }
+
+            const header = rows[0].map(cell => (cell ?? '').toString().trim());
+            const headerMap = new Map();
+            header.forEach((cell, idx) => {
+                const key = cell.toLowerCase();
+                if (!headerMap.has(key)) headerMap.set(key, idx);
+            });
+
+            const purposeIdx = headerMap.get('verwendungszweck');
+            const amountIdx = headerMap.get('betrag');
+            const bookingIdx = headerMap.get('buchungstag');
+
+            if (purposeIdx === undefined || amountIdx === undefined || bookingIdx === undefined) {
+                this.bankImportRows = [];
+                this.bankImportCount = 0;
+                this.bankImportError = 'Missing Verwendungszweck, Betrag, or Buchungstag column.';
+                this.bankImportStatus = '';
+                this.bankImportImported = 0;
+                this.bankImportMatched = 0;
+                this.bankImportPaidCorrect = 0;
+                this.bankImportMismatches = [];
+                return;
+            }
+
+            const entries = [];
+            for (let i = 1; i < rows.length; i++) {
+                const row = rows[i];
+                if (!row || !row.length) continue;
+                const purpose = row[purposeIdx]?.toString().trim() ?? '';
+                const amount = row[amountIdx]?.toString().trim() ?? '';
+                const bookingDate = row[bookingIdx]?.toString().trim() ?? '';
+                if (!purpose && !amount) continue;
+                entries.push({ purpose, amount, bookingDate });
+            }
+
+            this.bankImportRows = entries;
+            this.bankImportCount = entries.length;
+            this.bankImportError = '';
+            this.bankImportStatus = '';
+            this.bankImportImported = 0;
+            this.bankImportMatched = 0;
+            this.bankImportPaidCorrect = 0;
+            this.bankImportMismatches = [];
+        },
+
+        formatBankAmount(value) {
+            if (value === null || value === undefined || value === '') return '';
+            const num = typeof value === 'number' ? value : parseFloat(value);
+            if (!Number.isFinite(num)) return String(value);
+            return num.toFixed(2);
+        },
+
+        async verifyBankPayments() {
+            if (!this.bankImportRows.length) {
+                this.bankImportStatus = 'No bank rows loaded.';
+                return;
+            }
+
+            this.bankImportError = '';
+            this.bankImportStatus = '';
+            this.bankImportImported = 0;
+            this.bankImportMatched = 0;
+            this.bankImportPaidCorrect = 0;
+            this.bankImportMismatches = [];
+
+            const res = await $wire.verifyBankPayments(this.bankImportRows);
+            if (!res || res.status !== 'ok') {
+                this.bankImportError = res?.message ?? 'Unexpected response from server.';
+                return;
+            }
+
+            this.bankImportImported = res.importedRows ?? 0;
+            this.bankImportMatched = res.matchedCodes ?? 0;
+            this.bankImportPaidCorrect = res.paidCorrect ?? 0;
+            this.bankImportMismatches = Array.isArray(res.mismatches) ? res.mismatches : [];
+            this.bankImportStatus = `Imported ${this.bankImportImported} rows. Matched ${this.bankImportMatched} codes. Correctly paid ${this.bankImportPaidCorrect}.`;
         },
 
         formatMissingCode(code) {

@@ -27,7 +27,7 @@ class AdminPanelProvider extends PanelProvider
     {
         FilamentView::registerRenderHook(
             PanelsRenderHook::HEAD_END,
-            fn (): string => Blade::render("@vite(['resources/js/admin.js', 'resources/js/upload.js', 'resources/js/statistics.js', 'resources/js/consent-scanner.js'])")
+            fn (): string => Blade::render("@vite(['resources/js/admin.js', 'resources/js/upload.js', 'resources/js/statistics.js', 'resources/js/consent-scanner.js', 'resources/js/pdf.js'])")
         );
 
         return $panel

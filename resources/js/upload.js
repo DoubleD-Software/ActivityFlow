@@ -1,0 +1,414 @@
+import * as XLSX from 'xlsx';
+
+const LETTERS = "ACDEFGHJKLMNPQRSTUVWXYZ"; // removed I & 1, O & 0, B & 8 to avoid confusion
+const DIGITS = "23456779";
+const STORAGE_KEY = 'votersExport';
+
+function randomCode() {
+    let code = "";
+    for (let i = 0; i < 3; i++) {
+        code += LETTERS[Math.floor(Math.random() * LETTERS.length)];
+    }
+    for (let i = 0; i < 3; i++) {
+        code += DIGITS[Math.floor(Math.random() * DIGITS.length)];
+    }
+    return code;
+}
+
+function generateUniqueCodes(count) {
+    const set = new Set();
+    while (set.size < count) {
+        set.add(randomCode());
+    }
+    return Array.from(set);
+}
+
+function parseExcel(buffer) {
+    const workbook = XLSX.read(buffer, { type: 'array' });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const data = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+    let entries = [];
+    let skipped = 0;
+
+    for (let i = 1; i < data.length; i++) {
+        const row = data[i];
+
+        if (!row || row.length < 2) break;
+
+        const name = row[0]?.toString().trim();
+        const klass = row[1]?.toString().trim();
+
+        if (!name && !klass) break;
+
+        if (!name || !klass) {
+            skipped++;
+            continue;
+        }
+
+        if (!name || !klass || name.toString().trim().length === 0 || klass.toString().trim().length === 0) {
+            skipped++;
+            continue;
+        }
+
+        entries.push({ name, class: klass });
+    }
+
+    return { entries, skipped };
+}
+
+function autoFitCols(aoa, min = 8, max = 60) {
+    const colCount = Math.max(0, ...aoa.map(r => (r ? r.length : 0)));
+    return Array.from({ length: colCount }, (_, i) => {
+        const w = Math.max(0, ...aoa.map(r => (r?.[i] ?? '').toString().length));
+        return { wch: Math.min(max, Math.max(min, w + 2)) };
+    });
+}
+
+window.uploadManager = function ($wire) {
+    return {
+        rows: 0,
+        skipped: 0,
+        processed: [],
+        checking: false,
+        done: false,
+        localVoters: [],
+        localCount: 0,
+        validityStatus: '',
+        missingOnServer: [],
+        extraOnServer: [],
+
+        bankImportRows: [],
+        bankImportCount: 0,
+        bankImportStatus: '',
+        bankImportError: '',
+        bankImportImported: 0,
+        bankImportMatched: 0,
+        bankImportPaidCorrect: 0,
+        bankImportMismatches: [],
+
+        async init() {
+            const raw = window.localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                try {
+                    const arr = JSON.parse(raw);
+                    if (Array.isArray(arr)) {
+                        this.localVoters = arr;
+                        this.localCount = arr.length;
+                    }
+                } catch (_) {
+                    // ignore parse error
+                }
+            }
+        },
+
+        async handleFileChange(e) {
+            const file = e.target.files?.[0];
+            if (!file) return;
+
+            const buffer = await file.arrayBuffer();
+            const { entries, skipped } = parseExcel(buffer);
+
+            this.rows = entries.length;
+            this.skipped = skipped;
+
+            const codes = generateUniqueCodes(entries.length);
+
+            this.processed = entries.map((entry, i) => ({
+                ...entry,
+                code: codes[i],
+            }));
+
+            this.done = false;
+        },
+
+        async upload() {
+            this.checking = true;
+
+            while (true) {
+                const codes = this.processed.map(p => p.code);
+
+                const res = await $wire.checkCodes(codes);
+
+                if (res.status === 'ok') {
+                    this.done = true;
+                    this.checking = false;
+                    const existingByCode = new Map(
+                        this.localVoters.map(v => [v.code, v])
+                    );
+                    for (const p of this.processed) {
+                        existingByCode.set(p.code, {
+                            code: p.code,
+                            name: p.name,
+                            class: p.class,
+                        });
+                    }
+                    this.localVoters = Array.from(existingByCode.values());
+                    this.updateLocalStorage();
+                    await this.exportExcel();
+                    return;
+                }
+
+                if (res.status === 'error' && res.duplicates) {
+                    res.duplicates.forEach(dup => {
+                        const idx = this.processed.findIndex(p => p.code === dup);
+                        if (idx >= 0) {
+                            let newCode;
+                            do newCode = randomCode();
+                            while (this.processed.some(p => p.code === newCode));
+                            this.processed[idx].code = newCode;
+                        }
+                    });
+                }
+            }
+        },
+
+        async exportExcel() {
+            const data = [
+                ["Code", "Name", "Class"],
+                ...this.localVoters.map(item => [
+                    item.code,
+                    item.name,
+                    item.class,
+                ])
+            ];
+
+            const worksheet = XLSX.utils.aoa_to_sheet(data);
+            worksheet['!cols'] = autoFitCols(data);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Export");
+
+            const now = new Date();
+            const pad = (n) => n.toString().padStart(2, '0');
+            const formatted = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+
+            XLSX.writeFile(workbook, `voters_${formatted}.xlsx`);
+        },
+
+        updateLocalStorage() {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(this.localVoters));
+            this.localCount = this.localVoters.length;
+        },
+
+        async loadExportFile(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const buffer = await file.arrayBuffer();
+            const workbook = XLSX.read(buffer, { type: 'array' });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+            const entries = [];
+
+            for (let i = 1; i < rows.length; i++) {
+                const row = rows[i];
+                if (!row || row.length < 1) break;
+
+                const code = row[0]?.toString().trim();
+                const name = row[1]?.toString().trim() ?? '';
+                const klass = row[2]?.toString().trim() ?? '';
+                const reason = row[3]?.toString().trim() ?? '';
+
+                if (!code) break;
+
+                entries.push({ code, name, class: klass, reason });
+            }
+
+            this.localVoters = entries;
+            this.updateLocalStorage();
+            this.validityStatus = '';
+            this.missingOnServer = [];
+            this.extraOnServer = [];
+        },
+
+        formatMissingCode(code) {
+            const item = this.localVoters.find(v => v.code === code);
+            const name = item?.name ? String(item.name).trim() : '';
+            const reason = item?.reason ? String(item.reason).trim() : '';
+            const label = name ? `${code} (${name})` : code;
+            return reason ? `${label}: ${reason}` : label;
+        },
+
+        async verifyLocalCodes() {
+            if (!this.localVoters.length) {
+                this.validityStatus = 'No local voters loaded.';
+                return;
+            }
+
+            const codes = this.localVoters.map(v => v.code);
+
+            const res = await $wire.verifyCodes(codes);
+
+            if (res.status === 'ok') {
+                this.validityStatus = 'All codes match server state exactly.';
+                this.missingOnServer = [];
+                this.extraOnServer = [];
+            } else if (res.status === 'mismatch') {
+                this.validityStatus = 'Differences found between local and server.';
+                this.missingOnServer = res.missingOnServer ?? [];
+                this.extraOnServer = res.extraOnServer ?? [];
+            } else {
+                this.validityStatus = 'Unexpected response from server.';
+            }
+        },
+
+        clearLocal() {
+            this.localVoters = [];
+            this.updateLocalStorage();
+            this.validityStatus = '';
+            this.missingOnServer = [];
+            this.extraOnServer = [];
+        },
+
+        parseSsv(text) {
+            const rows = [];
+            let row = [];
+            let field = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < text.length; i++) {
+                const ch = text[i];
+
+                if (inQuotes) {
+                    if (ch === '"') {
+                        const next = text[i + 1];
+                        if (next === '"') {
+                            field += '"';
+                            i++;
+                        } else {
+                            inQuotes = false;
+                        }
+                    } else {
+                        field += ch;
+                    }
+                    continue;
+                }
+
+                if (ch === '"') {
+                    inQuotes = true;
+                    continue;
+                }
+
+                if (ch === ';') {
+                    row.push(field);
+                    field = '';
+                    continue;
+                }
+
+                if (ch === '\n' || ch === '\r') {
+                    if (ch === '\r' && text[i + 1] === '\n') i++;
+                    row.push(field);
+                    rows.push(row);
+                    row = [];
+                    field = '';
+                    continue;
+                }
+
+                field += ch;
+            }
+
+            if (field.length > 0 || row.length) {
+                row.push(field);
+                rows.push(row);
+            }
+
+            return rows;
+        },
+
+        async loadBankSsv(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const text = await file.text();
+            const rows = this.parseSsv(text);
+            if (!rows.length) {
+                this.bankImportRows = [];
+                this.bankImportCount = 0;
+                this.bankImportError = 'No rows found in file.';
+                this.bankImportStatus = '';
+                this.bankImportImported = 0;
+                this.bankImportMatched = 0;
+                this.bankImportPaidCorrect = 0;
+                this.bankImportMismatches = [];
+                return;
+            }
+
+            const header = rows[0].map(cell => (cell ?? '').toString().trim());
+            const headerMap = new Map();
+            header.forEach((cell, idx) => {
+                const key = cell.toLowerCase();
+                if (!headerMap.has(key)) headerMap.set(key, idx);
+            });
+
+            const purposeIdx = headerMap.get('verwendungszweck');
+            const amountIdx = headerMap.get('betrag');
+            const bookingIdx = headerMap.get('buchungstag');
+
+            if (purposeIdx === undefined || amountIdx === undefined || bookingIdx === undefined) {
+                this.bankImportRows = [];
+                this.bankImportCount = 0;
+                this.bankImportError = 'Missing Verwendungszweck, Betrag, or Buchungstag column.';
+                this.bankImportStatus = '';
+                this.bankImportImported = 0;
+                this.bankImportMatched = 0;
+                this.bankImportPaidCorrect = 0;
+                this.bankImportMismatches = [];
+                return;
+            }
+
+            const entries = [];
+            for (let i = 1; i < rows.length; i++) {
+                const row = rows[i];
+                if (!row || !row.length) continue;
+                const purpose = row[purposeIdx]?.toString().trim() ?? '';
+                const amount = row[amountIdx]?.toString().trim() ?? '';
+                const bookingDate = row[bookingIdx]?.toString().trim() ?? '';
+                if (!purpose && !amount) continue;
+                entries.push({ purpose, amount, bookingDate });
+            }
+
+            this.bankImportRows = entries;
+            this.bankImportCount = entries.length;
+            this.bankImportError = '';
+            this.bankImportStatus = '';
+            this.bankImportImported = 0;
+            this.bankImportMatched = 0;
+            this.bankImportPaidCorrect = 0;
+            this.bankImportMismatches = [];
+        },
+
+        formatBankAmount(value) {
+            if (value === null || value === undefined || value === '') return '';
+            const num = typeof value === 'number' ? value : parseFloat(value);
+            if (!Number.isFinite(num)) return String(value);
+            return num.toFixed(2);
+        },
+
+        async verifyBankPayments() {
+            if (!this.bankImportRows.length) {
+                this.bankImportStatus = 'No bank rows loaded.';
+                return;
+            }
+
+            this.bankImportError = '';
+            this.bankImportStatus = '';
+            this.bankImportImported = 0;
+            this.bankImportMatched = 0;
+            this.bankImportPaidCorrect = 0;
+            this.bankImportMismatches = [];
+
+            const res = await $wire.verifyBankPayments(this.bankImportRows);
+            if (!res || res.status !== 'ok') {
+                this.bankImportError = res?.message ?? 'Unexpected response from server.';
+                return;
+            }
+
+            this.bankImportImported = res.importedRows ?? 0;
+            this.bankImportMatched = res.matchedCodes ?? 0;
+            this.bankImportPaidCorrect = res.paidCorrect ?? 0;
+            this.bankImportMismatches = Array.isArray(res.mismatches) ? res.mismatches : [];
+            this.bankImportStatus = `Imported ${this.bankImportImported} rows. Matched ${this.bankImportMatched} codes. Correctly paid ${this.bankImportPaidCorrect}.`;
+        },
+    };
+};

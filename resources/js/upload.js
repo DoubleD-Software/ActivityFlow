@@ -137,10 +137,12 @@ window.uploadManager = function ($wire) {
                         this.localVoters.map(v => [v.code, v])
                     );
                     for (const p of this.processed) {
+                        const existing = existingByCode.get(p.code);
                         existingByCode.set(p.code, {
                             code: p.code,
                             name: p.name,
                             class: p.class,
+                            reason: existing?.reason ?? '',
                         });
                     }
                     this.localVoters = Array.from(existingByCode.values());
@@ -165,11 +167,12 @@ window.uploadManager = function ($wire) {
 
         async exportExcel() {
             const data = [
-                ["Code", "Name", "Class"],
+                ["Code", "Name", "Class", "Information"],
                 ...this.localVoters.map(item => [
                     item.code,
                     item.name,
                     item.class,
+                    item.reason ?? '',
                 ])
             ];
 
@@ -341,7 +344,7 @@ window.uploadManager = function ($wire) {
                 if (!headerMap.has(key)) headerMap.set(key, idx);
             });
 
-            const purposeIdx = headerMap.get('verwendungszweck');
+            const purposeIdx = headerMap.get('verwendungszweck'); // TODO move to dynamically set
             const amountIdx = headerMap.get('betrag');
             const bookingIdx = headerMap.get('buchungstag');
 

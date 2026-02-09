@@ -45,6 +45,7 @@ class AdminPanelProvider extends PanelProvider
 
         return $panel
             ->default()
+            ->spa(hasPrefetching: true)
             ->id('admin')
             ->path('admin')
             ->login(Login::class)

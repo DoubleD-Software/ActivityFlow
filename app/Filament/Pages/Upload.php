@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Models\Voter;
+use App\Settings\GeneralSettings;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -126,6 +127,15 @@ class Upload extends Page
 
     public function verifyBankPayments(array $rows): array
     {
+        $patternSource = trim((string) app(GeneralSettings::class)->code_pattern);
+        if ($patternSource === '') {
+            return [
+                'status' => 'error',
+                'message' => 'Code pattern not configured.',
+            ];
+        }
+        $pattern = '/' . str_replace('/', '\/', $patternSource) . '/i';
+
         $cleanRows = collect($rows)
             ->filter(fn ($row) => is_array($row))
             ->map(function ($row) {
@@ -149,7 +159,6 @@ class Upload extends Page
             ];
         }
 
-        $pattern = '/[ACDEFGHJKLMNPQRSTUVWXYZ]{3}[23456779]{3}/';
         $rowsWithCodes = $cleanRows->map(function ($row) use ($pattern) {
             $upper = Str::upper($row['purpose']);
             preg_match_all($pattern, $upper, $matches);

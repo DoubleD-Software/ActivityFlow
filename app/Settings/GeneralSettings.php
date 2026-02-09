@@ -14,6 +14,7 @@ class GeneralSettings extends Settings
     public LocaleEnum $locale = LocaleEnum::EN;
     public PhaseEnum $phase = PhaseEnum::Idle;
     public int $priority_count = 2;
+    public string $code_pattern = '[ACDEFGHJKLMNPQRSTUVWXYZ]{3}[2345679]{3}';
     public Carbon $phase_1_end;
     public Carbon $phase_2_end;
     public string $phase_1_generator;

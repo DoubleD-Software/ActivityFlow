@@ -1,27 +1,7 @@
 import * as XLSX from 'xlsx';
+import { buildRegex, generateCode } from './code-pattern';
 
-const LETTERS = "ACDEFGHJKLMNPQRSTUVWXYZ"; // removed I & 1, O & 0, B & 8 to avoid confusion
-const DIGITS = "23456779";
 const STORAGE_KEY = 'votersExport';
-
-function randomCode() {
-    let code = "";
-    for (let i = 0; i < 3; i++) {
-        code += LETTERS[Math.floor(Math.random() * LETTERS.length)];
-    }
-    for (let i = 0; i < 3; i++) {
-        code += DIGITS[Math.floor(Math.random() * DIGITS.length)];
-    }
-    return code;
-}
-
-function generateUniqueCodes(count) {
-    const set = new Set();
-    while (set.size < count) {
-        set.add(randomCode());
-    }
-    return Array.from(set);
-}
 
 function parseExcel(buffer) {
     const workbook = XLSX.read(buffer, { type: 'array' });
@@ -110,14 +90,14 @@ function isValidDateValue(value) {
     );
 }
 
-function hasPurposeCode(value) {
-    if (value === null || value === undefined) return false;
-    const raw = String(value);
-    return /[ACDEFGHJKLMNPQRSTUVWXYZ]{3}[23456779]{3}/i.test(raw);
-}
-
-window.uploadManager = function ($wire) {
+window.uploadManager = function ($wire, options = {}) {
+    const codePattern = (options.codePattern ?? '').trim();
+    const codeRegex = buildRegex(codePattern, { anchored: false });
     return {
+        codePattern,
+        codeRegex,
+        codePatternValid: !!codeRegex,
+        codePatternError: codeRegex ? '' : 'Invalid code pattern from settings.',
         rows: 0,
         skipped: 0,
         processed: [],
@@ -157,13 +137,21 @@ window.uploadManager = function ($wire) {
             const file = e.target.files?.[0];
             if (!file) return;
 
+            if (!this.codeRegex) {
+                this.rows = 0;
+                this.skipped = 0;
+                this.processed = [];
+                this.done = false;
+                return;
+            }
+
             const buffer = await file.arrayBuffer();
             const { entries, skipped } = parseExcel(buffer);
 
             this.rows = entries.length;
             this.skipped = skipped;
 
-            const codes = generateUniqueCodes(entries.length);
+            const codes = this.generateUniqueCodes(entries.length);
 
             this.processed = entries.map((entry, i) => ({
                 ...entry,
@@ -207,7 +195,7 @@ window.uploadManager = function ($wire) {
                         const idx = this.processed.findIndex(p => p.code === dup);
                         if (idx >= 0) {
                             let newCode;
-                            do newCode = randomCode();
+                            do newCode = this.generateCode();
                             while (this.processed.some(p => p.code === newCode));
                             this.processed[idx].code = newCode;
                         }
@@ -242,6 +230,26 @@ window.uploadManager = function ($wire) {
         updateLocalStorage() {
             window.localStorage.setItem(STORAGE_KEY, JSON.stringify(this.localVoters));
             this.localCount = this.localVoters.length;
+        },
+
+        generateCode() {
+            return generateCode(this.codePattern);
+        },
+
+        generateUniqueCodes(count) {
+            if (!this.codeRegex) {
+                return [];
+            }
+            const set = new Set();
+            while (set.size < count) {
+                set.add(this.generateCode());
+            }
+            return Array.from(set);
+        },
+
+        hasPurposeCode(value) {
+            if (!this.codeRegex || value === null || value === undefined) return false;
+            return this.codeRegex.test(String(value));
         },
 
         async loadExportFile(event) {
@@ -395,7 +403,7 @@ window.uploadManager = function ($wire) {
 
             const headerCandidate = rows[0] ?? [];
             const headerLooksLikeData = headerCandidate.some(
-                cell => isValidDateValue(cell) || parseBankAmountValue(cell) !== null || hasPurposeCode(cell)
+                cell => isValidDateValue(cell) || parseBankAmountValue(cell) !== null || this.hasPurposeCode(cell)
             );
             const dataStartIndex = headerLooksLikeData ? 0 : 1;
             const dataRows = rows
@@ -420,7 +428,7 @@ window.uploadManager = function ($wire) {
                         && !isValidDateValue(row[i]))) {
                     amountIdx = i;
                 }
-                if (purposeIdx === undefined && dataRows.some(row => hasPurposeCode(row[i]))) {
+                if (purposeIdx === undefined && dataRows.some(row => this.hasPurposeCode(row[i]))) {
                     purposeIdx = i;
                 }
             }

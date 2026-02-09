@@ -11,7 +11,7 @@ use function Livewire\Volt\state;
 
 const GLOBAL_LOGIN_LIMITER = 'login-global';
 
-rules(['code' => 'required|size:6|string'])
+rules(['code' => 'required|string'])
     ->messages([
         '*' => 'Ungültiger Code.',
     ]);

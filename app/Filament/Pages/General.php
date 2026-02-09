@@ -42,6 +42,10 @@ class General extends SettingsPage
                     ->numeric()
                     ->minValue(1)
                     ->required(),
+                TextInput::make('code_pattern')
+                    ->label('Code pattern')
+                    ->helperText('Pattern like [ACDEFGHJKLMNPQRSTUVWXYZ]{3}[23456779]{3}.')
+                    ->required(),
                 $this->properDatePicker('phase_1_end'),
                 $this->properDatePicker('phase_2_end'),
                 Textarea::make('phase_1_generator')

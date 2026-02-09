@@ -1,7 +1,12 @@
 <x-filament::page>
-    <div x-data="uploadManager($wire)" x-init="init()" class="space-y-8">
+    <div x-data="uploadManager($wire, { codePattern: @js(app(\App\Settings\GeneralSettings::class)->code_pattern) })" x-init="init()" class="space-y-8">
         <section class="space-y-4 border-b pb-4">
             <h2 class="font-bold text-xl">Code generation</h2>
+            <p class="text-sm">
+                Code pattern:
+                <span class="font-mono">{{ app(\App\Settings\GeneralSettings::class)->code_pattern }}</span>
+            </p>
+            <p class="text-sm text-danger-600" x-show="!codePatternValid" x-text="codePatternError"></p>
             <input
                 type="file"
                 accept=".xlsx,.xls,.csv"
@@ -17,7 +22,7 @@
                 @click="upload"
                 x-show="rows > 0 && !checking && !done"
             >
-                Upload & Validate Codes
+                Upload & validate codes
             </button>
             <p x-show="checking" class="text-warning-600">Checking with server…</p>
             <p x-show="done" class="text-success-600">Codes accepted, mappings auto-downloaded. KEEP THEM SAFE!</p>

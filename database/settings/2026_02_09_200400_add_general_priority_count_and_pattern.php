@@ -9,7 +9,7 @@ return new class extends SettingsMigration
         $this->migrator->add('general.priority_count', 2);
         $this->migrator->add(
             'general.code_pattern',
-            '[ACDEFGHJKLMNPQRSTUVWXYZ]{3}[23456779]{3}'
+            '[ACDEFGHJKLMNPQRSTUVWXYZ]{3}[2345679]{3}'
         );
     }
 };

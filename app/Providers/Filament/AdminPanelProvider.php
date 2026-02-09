@@ -27,8 +27,20 @@ class AdminPanelProvider extends PanelProvider
     {
         FilamentView::registerRenderHook(
             PanelsRenderHook::HEAD_END,
-            fn (): string => Blade::render("@vite(['resources/js/upload.js', 'resources/js/statistics.js',
-                'resources/js/consent-scanner.js', 'resources/js/pdf.js', 'resources/js/code-pattern.js'])")
+            function (): string {
+                $assetsByRoute = [
+                    'filament.admin.pages.upload' => ['resources/js/upload.js', 'resources/js/code-pattern.js'],
+                    'filament.admin.pages.statistics' => ['resources/js/statistics.js'],
+                    'filament.admin.pages.consent-scanner' => ['resources/js/consent-scanner.js'],
+                    'filament.admin.pages.pdf-generation' => ['resources/js/pdf.js'],
+                ];
+                $routeName = request()->route()?->getName() ?? '';
+                $assets = $assetsByRoute[$routeName] ?? [];
+                if (empty($assets)) {
+                    return '';
+                }
+                return Blade::render('@vite($assets)', ['assets' => $assets]);
+            }
         );
 
         return $panel

@@ -44,7 +44,7 @@ class General extends SettingsPage
                     ->required(),
                 TextInput::make('code_pattern')
                     ->label('Code pattern')
-                    ->helperText('Pattern like [ACDEFGHJKLMNPQRSTUVWXYZ]{3}[23456779]{3}.')
+                    ->helperText('Pattern like [ACDEFGHJKLMNPQRSTUVWXYZ]{3}[2345679]{3}.')
                     ->required(),
                 $this->properDatePicker('phase_1_end'),
                 $this->properDatePicker('phase_2_end'),

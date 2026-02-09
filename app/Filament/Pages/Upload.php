@@ -108,18 +108,18 @@ class Upload extends Page
             if (checkdate($month, $day, $year)) {
                 return Carbon::create($year, $month, $day)->startOfDay();
             }
+            return null;
         }
 
-        $formats = ['d.m.Y'];
-        foreach ($formats as $format) {
-            try {
-                $date = Carbon::createFromFormat($format, $raw);
-                if ($date !== false) {
-                    return $date->startOfDay();
-                }
-            } catch (\Throwable) {
-                continue;
+        try {
+            $date = Carbon::createFromFormat('d.m.Y', $raw);
+            $errors = Carbon::getLastErrors();
+            if ($date === false || ($errors['warning_count'] ?? 0) > 0 || ($errors['error_count'] ?? 0) > 0) {
+                return null;
             }
+            return $date->startOfDay();
+        } catch (\Throwable) {
+            return null;
         }
 
         return null;

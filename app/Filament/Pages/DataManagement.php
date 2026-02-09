@@ -202,7 +202,7 @@ class DataManagement extends Page
             ->size(Size::Large)
             ->requiresConfirmation()
             ->modalHeading('Reset all payments?')
-            ->modalDescription('This will clear paid_at and amount_paid for every voter. This cannot be undone.')
+            ->modalDescription('This will clear the paid timestamp and amount for every voter. This cannot be undone.')
             ->modalSubmitActionLabel('Yes, reset payments')
             ->action(function (): void {
                 DB::table('voters')->update([
@@ -222,7 +222,7 @@ class DataManagement extends Page
             ->size(Size::Large)
             ->requiresConfirmation()
             ->modalHeading('Reset all consent?')
-            ->modalDescription('This will clear consent_received_at for every voter. This cannot be undone.')
+            ->modalDescription('This will clear the consent received timestamp for every voter. This cannot be undone.')
             ->modalSubmitActionLabel('Yes, reset consent')
             ->action(function (): void {
                 DB::table('voters')->update([

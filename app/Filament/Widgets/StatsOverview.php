@@ -42,13 +42,6 @@ class StatsOverview extends StatsOverviewWidget
     {
         $start = now()->subDays(29)->startOfDay();
         $end = now()->endOfDay();
-        $firstDateValue = Voter::whereNotNull($column)->min($column);
-        if ($firstDateValue) {
-            $firstDate = Carbon::parse($firstDateValue)->startOfDay();
-            if ($firstDate->greaterThan($start) && $firstDate->lessThan($end)) {
-                $start = $firstDate;
-            }
-        }
         $perDay = Voter::whereNotNull($column)
             ->whereBetween($column, [$start, $end])
             ->selectRaw('DATE(' . $column . ') as date, COUNT(*) as aggregate')

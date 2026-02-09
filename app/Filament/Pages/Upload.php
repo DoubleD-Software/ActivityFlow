@@ -173,44 +173,65 @@ class Upload extends Page
             ->get()
             ->keyBy('code');
 
-        $codeToAmount = [];
-        foreach ($rowsWithCodes as $row) {
-            foreach ($row['codes'] as $code) {
-                if (!$voters->has($code)) {
-                    continue;
-                }
-                $codeToAmount[$code] = ($codeToAmount[$code] ?? 0) + (float) $row['amount'];
-            }
-        }
-
         $mismatches = [];
         $paidCorrect = 0;
         $now = now();
-        foreach ($codeToAmount as $code => $amount) {
-            $voter = $voters->get($code);
-            $expected = null;
-            if ($voter?->finalPriority) {
-                $expected = (float) $voter->finalPriority->calculatePrice();
+        foreach ($rowsWithCodes as $row) {
+            $validCodes = array_values(array_filter(
+                $row['codes'],
+                fn ($code) => $voters->has($code)
+            ));
+            if (empty($validCodes)) {
+                continue;
             }
 
-            $roundedAmount = round($amount, 2);
-            $matches = $expected !== null && abs($roundedAmount - $expected) < 0.01;
-            if ($matches) {
-                $paidCorrect++;
-            }
-            $update = ['amount_paid' => $roundedAmount];
-            if ($matches && is_null($voter?->paid_at)) {
-                $matchedRow = $rowsWithCodes->first(fn ($row) => in_array($code, $row['codes'], true));
-                $paidAt = is_array($matchedRow) ? ($matchedRow['bookingDate'] ?? null) : null;
-                $update['paid_at'] = $paidAt ?? $now;
-            }
-            DB::table('voters')->where('code', $code)->update($update);
-
-            if ($expected !== null && !$matches) {
-                $mismatches[] = [
+            $expectedSum = 0.0;
+            $hasMissingExpected = false;
+            $codeDetails = [];
+            foreach ($validCodes as $code) {
+                $voter = $voters->get($code);
+                $expected = null;
+                if ($voter?->finalPriority) {
+                    $expected = (float) $voter->finalPriority->calculatePrice();
+                }
+                if ($expected === null) {
+                    $hasMissingExpected = true;
+                } else {
+                    $expectedSum += $expected;
+                }
+                $codeDetails[] = [
                     'code' => $code,
-                    'paid' => $roundedAmount,
                     'expected' => $expected,
+                ];
+            }
+
+            $paid = round((float) $row['amount'], 2);
+            $expectedRounded = round($expectedSum, 2);
+            $matches = !$hasMissingExpected && abs($paid - $expectedRounded) < 0.01;
+            if ($matches) {
+                $paidCorrect += count(array_filter(
+                    $codeDetails,
+                    fn ($detail) => $detail['expected'] !== null
+                ));
+                $paidAt = $row['bookingDate'] ?? $now;
+                foreach ($codeDetails as $detail) {
+                    if ($detail['expected'] === null) {
+                        continue;
+                    }
+                    $update = [
+                        'amount_paid' => round((float) $detail['expected'], 2),
+                    ];
+                    $voter = $voters->get($detail['code']);
+                    if (is_null($voter?->paid_at)) {
+                        $update['paid_at'] = $paidAt;
+                    }
+                    DB::table('voters')->where('code', $detail['code'])->update($update);
+                }
+            } else {
+                $mismatches[] = [
+                    'paid' => $paid,
+                    'expected' => $hasMissingExpected ? null : $expectedRounded,
+                    'codes' => $codeDetails,
                 ];
             }
         }
@@ -218,7 +239,7 @@ class Upload extends Page
         return [
             'status' => 'ok',
             'importedRows' => $importedRows,
-            'matchedCodes' => count($codeToAmount),
+            'matchedCodes' => $voters->count(),
             'paidCorrect' => $paidCorrect,
             'mismatches' => $mismatches,
         ];

@@ -264,7 +264,7 @@ window.uploadManager = function ($wire) {
             this.extraOnServer = [];
         },
 
-        parseSsv(text) {
+        parseBankExport(text) {
             const rows = [];
             let row = [];
             let field = '';
@@ -319,12 +319,12 @@ window.uploadManager = function ($wire) {
             return rows;
         },
 
-        async loadBankSsv(event) {
+        async loadBankExport(event) {
             const file = event.target.files?.[0];
             if (!file) return;
 
             const text = await file.text();
-            const rows = this.parseSsv(text);
+            const rows = this.parseBankExport(text);
             if (!rows.length) {
                 this.bankImportRows = [];
                 this.bankImportCount = 0;
@@ -386,6 +386,26 @@ window.uploadManager = function ($wire) {
             const num = typeof value === 'number' ? value : parseFloat(value);
             if (!Number.isFinite(num)) return String(value);
             return num.toFixed(2);
+        },
+
+        formatBankMismatch(item) {
+            const paid = this.formatBankAmount(item?.paid);
+            const expected = item?.expected === null || item?.expected === undefined
+                ? '?'
+                : this.formatBankAmount(item.expected);
+            const codes = Array.isArray(item?.codes) ? item.codes : [];
+            const details = codes
+                .map(detail => {
+                    const code = detail?.code ?? '';
+                    const exp = detail?.expected === null || detail?.expected === undefined
+                        ? '?'
+                        : this.formatBankAmount(detail.expected);
+                    return code ? `${code} ${exp}` : '';
+                })
+                .filter(Boolean)
+                .join(', ');
+            const base = `got ${paid} vs expected ${expected}`;
+            return details ? `${base} (${details})` : base;
         },
 
         async verifyBankPayments() {

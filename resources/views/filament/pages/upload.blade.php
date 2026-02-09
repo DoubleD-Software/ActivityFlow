@@ -75,11 +75,11 @@
             </div>
         </section>
         <section class="space-y-4">
-            <h2 class="font-bold text-xl">Import bank SSV</h2>
+            <h2 class="font-bold text-xl">Import bank export</h2>
             <input
                 type="file"
                 accept=".csv,.txt"
-                @change="loadBankSsv"
+                @change="loadBankExport"
                 class="fi-input cursor-pointer"
             />
             <p class="mt-2">
@@ -101,11 +101,8 @@
                     <div>
                         <p class="font-semibold text-warning-600">Mismatched amounts:</p>
                         <ul class="list-disc list-inside text-xs">
-                            <template x-for="item in bankImportMismatches" :key="item.code">
-                                <li>
-                                    <span x-text="item.code"></span>
-                                    <span x-text="` paid ${formatBankAmount(item.paid)} vs expected ${formatBankAmount(item.expected)}`"></span>
-                                </li>
+                            <template x-for="(item, index) in bankImportMismatches" :key="index">
+                                <li x-text="formatBankMismatch(item)"></li>
                             </template>
                         </ul>
                     </div>

@@ -6,6 +6,7 @@ use App\Enums\ActivityFieldType;
 use App\Settings\GeneralSettings;
 use Filament\Actions\Action;
 use Filament\Schemas\Components\Actions as SchemaActions;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Forms\Components\Select;
@@ -45,13 +46,24 @@ class DataManagement extends Page
             Section::make('Reset & Delete')
                 ->description('Destructive actions that affect all voters.')
                 ->schema([
-                    SchemaActions::make([
-                        $this->resetAllDistributionsAction(),
-                        $this->resetAllVotesAction(),
-                        $this->deleteAllCodesAction(),
-                    ])
-                        ->fullWidth()
-                        ->alignment(Alignment::Center),
+                    Grid::make(['default' => 1, 'sm' => 2, 'lg' => 3])
+                        ->schema([
+                            SchemaActions::make([$this->resetAllDistributionsAction()])
+                                ->fullWidth()
+                                ->alignment(Alignment::Center),
+                            SchemaActions::make([$this->resetAllVotesAction()])
+                                ->fullWidth()
+                                ->alignment(Alignment::Center),
+                            SchemaActions::make([$this->resetAllPaymentsAction()])
+                                ->fullWidth()
+                                ->alignment(Alignment::Center),
+                            SchemaActions::make([$this->resetAllConsentAction()])
+                                ->fullWidth()
+                                ->alignment(Alignment::Center),
+                            SchemaActions::make([$this->deleteAllCodesAction()])
+                                ->fullWidth()
+                                ->alignment(Alignment::Center),
+                        ]),
                 ]),
         ]);
     }
@@ -178,6 +190,45 @@ class DataManagement extends Page
                 DB::table('voters')->update(['voted_at' => null, 'priority_id' => null]);
                 DB::table('voter_priorities')->truncate();
                 Notification::make()->title('All votes reset')->success()->send();
+            });
+    }
+
+    protected function resetAllPaymentsAction(): Action
+    {
+        return Action::make('resetAllPayments')
+            ->label('Reset all payments')
+            ->icon('heroicon-m-banknotes')
+            ->color('danger')
+            ->size(Size::Large)
+            ->requiresConfirmation()
+            ->modalHeading('Reset all payments?')
+            ->modalDescription('This will clear paid_at and amount_paid for every voter. This cannot be undone.')
+            ->modalSubmitActionLabel('Yes, reset payments')
+            ->action(function (): void {
+                DB::table('voters')->update([
+                    'paid_at' => null,
+                    'amount_paid' => null,
+                ]);
+                Notification::make()->title('All payments reset')->success()->send();
+            });
+    }
+
+    protected function resetAllConsentAction(): Action
+    {
+        return Action::make('resetAllConsent')
+            ->label('Reset all consent')
+            ->icon('heroicon-m-clipboard-document-check')
+            ->color('danger')
+            ->size(Size::Large)
+            ->requiresConfirmation()
+            ->modalHeading('Reset all consent?')
+            ->modalDescription('This will clear consent_received_at for every voter. This cannot be undone.')
+            ->modalSubmitActionLabel('Yes, reset consent')
+            ->action(function (): void {
+                DB::table('voters')->update([
+                    'consent_received_at' => null,
+                ]);
+                Notification::make()->title('All consent reset')->success()->send();
             });
     }
 

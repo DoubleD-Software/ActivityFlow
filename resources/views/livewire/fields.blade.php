@@ -2,6 +2,7 @@
 
 use App\Enums\ActivityFieldType;
 use App\Models\Activity;
+use App\Settings\GeneralSettings;
 use function Livewire\Volt\{mount, state};
 
 $priorityIds = session('priorities', []);
@@ -19,14 +20,13 @@ state([
 ]);
 
 mount(function () use ($priorityIds, $activities) {
-    if (count($priorityIds) < 2) {
+    if (count($priorityIds) < app(GeneralSettings::class)->priority_count) {
         return redirect()->route('flow.selection');
     }
     if ($activities->every(fn ($activity) => $activity->fields->isEmpty())) {
         return redirect()->route('flow.terms');
     }
     session()->remove('activity_answers');
-    return;
 });
 
 $clearAnswerError = fn(int $activityId, int $fieldId) => $this->resetErrorBag("answers.$activityId.$fieldId");

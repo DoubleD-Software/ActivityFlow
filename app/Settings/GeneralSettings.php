@@ -13,6 +13,7 @@ class GeneralSettings extends Settings
     public string $general_terms;
     public LocaleEnum $locale = LocaleEnum::EN;
     public PhaseEnum $phase = PhaseEnum::Idle;
+    public int $priority_count = 2;
     public Carbon $phase_1_end;
     public Carbon $phase_2_end;
     public string $phase_1_generator;

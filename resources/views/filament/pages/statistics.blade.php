@@ -1,5 +1,5 @@
 <x-filament::page>
-    <div x-data="statisticsManager($wire)" x-init="init()" class="space-y-8">
+    <div x-data="statisticsManager($wire, {{ app(\App\Settings\GeneralSettings::class)->priority_count }})" x-init="init()" class="space-y-8">
         <section class="space-y-4 border-b pb-4">
             <h2 class="font-bold text-lg">Class statistics</h2>
             <template x-if="!localCount">

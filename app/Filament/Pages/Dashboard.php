@@ -7,6 +7,7 @@ use App\Filament\Widgets\ConsentPaymentChart;
 use App\Filament\Widgets\FinalDistributionChart;
 use App\Filament\Widgets\StatsOverview;
 use App\Filament\Widgets\VoterStatsChart;
+use App\Settings\GeneralSettings;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
@@ -51,7 +52,7 @@ class Dashboard extends BaseDashboard
     protected function getVoterStatisticsWidgets(): array
     {
         return [
-            ...collect([0, 1]) // TODO use priorities count
+            ...collect(range(0, app(GeneralSettings::class)->priority_count - 1))
                 ->map(fn (int $priority) => ActivityStatsChart::make([
                     'priority' => $priority,
                 ]))

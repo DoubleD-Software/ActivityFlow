@@ -10,13 +10,13 @@ function autoFitCols(aoa, min = 8, max = 60) {
     });
 }
 
-window.statisticsManager = function ($wire) {
+window.statisticsManager = function ($wire, maxPriorities = 2) {
     return {
         localVoters: [],
         localCount: 0,
         classOptions: [],
         selectedClasses: [],
-        maxPriorities: 2,
+        maxPriorities,
         activities: [],
         selectedActivityId: null,
 

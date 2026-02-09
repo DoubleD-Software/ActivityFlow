@@ -32,7 +32,7 @@ $save = function () use ($answerCount, $answers, $priorityIds) {
         return null;
     }
 
-    if (count($priorityIds) < 2) {
+    if (count($priorityIds) < app(GeneralSettings::class)->priority_count) {
         return redirect()->route('flow.selection');
     }
     if ($answerCount != count($answers)) {
@@ -89,8 +89,8 @@ $save = function () use ($answerCount, $answers, $priorityIds) {
     return redirect()->route('view');
 };
 
-mount(function () use ($answers, $answerCount, $priorityIds) {
-    if (count($priorityIds) < 2) {
+mount(function () use ($answers, $answerCount, $priorityIds, $priorityCount) {
+    if (count($priorityIds) < $priorityCount) {
         return redirect()->route('flow.selection');
     }
     if ($answerCount != count($answers)) {

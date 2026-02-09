@@ -1,9 +1,15 @@
 <?php
 
 use App\Models\Activity;
+use App\Settings\GeneralSettings;
 use function Livewire\Volt\{mount, state};
 
-state(['activities' => Activity::all(), 'priorities' => [], 'priority_amount' => 1, 'code' => session('code')]);
+state([
+    'activities' => Activity::all(),
+    'priorities' => [],
+    'priority_amount' => app(GeneralSettings::class)->priority_count - 1,
+    'code' => session('code'),
+]);
 
 $clearAnswerError = fn(int $priority) => $this->resetErrorBag("priorities.$priority");
 

@@ -38,6 +38,10 @@ class General extends SettingsPage
                 Select::make('phase')
                     ->options(PhaseEnum::class)
                     ->required(),
+                TextInput::make('priority_count')
+                    ->numeric()
+                    ->minValue(1)
+                    ->required(),
                 $this->properDatePicker('phase_1_end'),
                 $this->properDatePicker('phase_2_end'),
                 Textarea::make('phase_1_generator')

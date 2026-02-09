@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\ActivityFieldType;
+use App\Settings\GeneralSettings;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ class Statistics extends Page
     protected string $view = 'filament.pages.statistics';
 
     // Array of buckets: [{ classId: string|int, codes: string[] }, ...]
-    public function getExportData(array $buckets, int $maxPriorities = 2): array
+    public function getExportData(array $buckets, ?int $maxPriorities = null): array
     {
         $bucketCol = collect($buckets)
             ->filter(fn ($b) => is_array($b))

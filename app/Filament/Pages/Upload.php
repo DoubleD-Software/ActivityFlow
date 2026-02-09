@@ -100,7 +100,16 @@ class Upload extends Page
             return null;
         }
 
-        $formats = ['d.m.Y', 'd.m.y'];
+        if (preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{2})$/', $raw, $matches)) {
+            $day = (int) $matches[1];
+            $month = (int) $matches[2];
+            $year = 2000 + (int) $matches[3];
+            if (checkdate($month, $day, $year)) {
+                return Carbon::create($year, $month, $day)->startOfDay();
+            }
+        }
+
+        $formats = ['d.m.Y'];
         foreach ($formats as $format) {
             try {
                 $date = Carbon::createFromFormat($format, $raw);

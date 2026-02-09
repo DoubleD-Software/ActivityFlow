@@ -65,6 +65,57 @@ function autoFitCols(aoa, min = 8, max = 60) {
     });
 }
 
+function parseBankAmountValue(value) {
+    if (value === null || value === undefined) return null;
+    let raw = String(value).trim();
+    if (raw === '') return null;
+    raw = raw.replace(/ /g, '');
+    if (!/^[0-9.,-]+$/.test(raw)) return null;
+    const patterns = [
+        /^-?\d+(?:[.,]\d{1,2})?$/,
+        /^-?\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?$/,
+        /^-?\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?$/,
+    ];
+    if (!patterns.some(pattern => pattern.test(raw))) return null;
+    if (raw.includes(',') && raw.includes('.')) {
+        if (raw.lastIndexOf(',') > raw.lastIndexOf('.')) {
+            raw = raw.replace(/\./g, '').replace(/,/g, '.');
+        } else {
+            raw = raw.replace(/,/g, '');
+        }
+    } else {
+        raw = raw.replace(/,/g, '.');
+    }
+    const num = Number.parseFloat(raw);
+    return Number.isFinite(num) ? num : null;
+}
+
+function isValidDateValue(value) {
+    if (value === null || value === undefined) return false;
+    const raw = String(value).trim();
+    if (raw === '') return false;
+    const match = raw.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/);
+    if (!match) return false;
+    const day = Number.parseInt(match[1], 10);
+    const month = Number.parseInt(match[2], 10);
+    let year = Number.parseInt(match[3], 10);
+    if (match[3].length === 2) {
+        year += 2000;
+    }
+    const date = new Date(year, month - 1, day);
+    return (
+        date.getFullYear() === year &&
+        date.getMonth() === month - 1 &&
+        date.getDate() === day
+    );
+}
+
+function hasPurposeCode(value) {
+    if (value === null || value === undefined) return false;
+    const raw = String(value);
+    return /[ACDEFGHJKLMNPQRSTUVWXYZ]{3}[23456779]{3}/i.test(raw);
+}
+
 window.uploadManager = function ($wire) {
     return {
         rows: 0,
@@ -264,6 +315,18 @@ window.uploadManager = function ($wire) {
             this.extraOnServer = [];
         },
 
+        resetBankImportState(overrides = {}) {
+            this.bankImportRows = [];
+            this.bankImportCount = 0;
+            this.bankImportError = '';
+            this.bankImportStatus = '';
+            this.bankImportImported = 0;
+            this.bankImportMatched = 0;
+            this.bankImportPaidCorrect = 0;
+            this.bankImportMismatches = [];
+            Object.assign(this, overrides);
+        },
+
         parseBankExport(text) {
             const rows = [];
             let row = [];
@@ -326,44 +389,55 @@ window.uploadManager = function ($wire) {
             const text = await file.text();
             const rows = this.parseBankExport(text);
             if (!rows.length) {
-                this.bankImportRows = [];
-                this.bankImportCount = 0;
-                this.bankImportError = 'No rows found in file.';
-                this.bankImportStatus = '';
-                this.bankImportImported = 0;
-                this.bankImportMatched = 0;
-                this.bankImportPaidCorrect = 0;
-                this.bankImportMismatches = [];
+                this.resetBankImportState({ bankImportError: 'No rows found in file.' });
                 return;
             }
 
-            const header = rows[0].map(cell => (cell ?? '').toString().trim());
-            const headerMap = new Map();
-            header.forEach((cell, idx) => {
-                const key = cell.toLowerCase();
-                if (!headerMap.has(key)) headerMap.set(key, idx);
-            });
+            const headerCandidate = rows[0] ?? [];
+            const headerLooksLikeData = headerCandidate.some(
+                cell => isValidDateValue(cell) || parseBankAmountValue(cell) !== null || hasPurposeCode(cell)
+            );
+            const dataStartIndex = headerLooksLikeData ? 0 : 1;
+            const dataRows = rows
+                .slice(dataStartIndex)
+                .filter(row => Array.isArray(row) && row.some(cell => String(cell ?? '').trim() !== ''));
 
-            const purposeIdx = headerMap.get('verwendungszweck'); // TODO move to dynamically set
-            const amountIdx = headerMap.get('betrag');
-            const bookingIdx = headerMap.get('buchungstag');
+            if (!dataRows.length) {
+                this.resetBankImportState({ bankImportError: 'No data rows found in file.' });
+                return;
+            }
+
+            const colCount = Math.max(0, ...dataRows.map(r => r.length));
+            let bookingIdx;
+            let amountIdx;
+            let purposeIdx;
+
+            for (let i = 0; i < colCount; i++) {
+                if (bookingIdx === undefined && dataRows.every(row => isValidDateValue(row[i]))) {
+                    bookingIdx = i;
+                }
+                if (amountIdx === undefined && dataRows.every(row => parseBankAmountValue(row[i]) !== null
+                        && !isValidDateValue(row[i]))) {
+                    amountIdx = i;
+                }
+                if (purposeIdx === undefined && dataRows.some(row => hasPurposeCode(row[i]))) {
+                    purposeIdx = i;
+                }
+            }
 
             if (purposeIdx === undefined || amountIdx === undefined || bookingIdx === undefined) {
-                this.bankImportRows = [];
-                this.bankImportCount = 0;
-                this.bankImportError = 'Missing Verwendungszweck, Betrag, or Buchungstag column.';
-                this.bankImportStatus = '';
-                this.bankImportImported = 0;
-                this.bankImportMatched = 0;
-                this.bankImportPaidCorrect = 0;
-                this.bankImportMismatches = [];
+                const missing = [];
+                if (bookingIdx === undefined) missing.push('date');
+                if (amountIdx === undefined) missing.push('amount');
+                if (purposeIdx === undefined) missing.push('verwendungszweck');
+                this.resetBankImportState({
+                    bankImportError: `Missing columns: ${missing.join(', ')}.`,
+                });
                 return;
             }
 
             const entries = [];
-            for (let i = 1; i < rows.length; i++) {
-                const row = rows[i];
-                if (!row || !row.length) continue;
+            for (const row of dataRows) {
                 const purpose = row[purposeIdx]?.toString().trim() ?? '';
                 const amount = row[amountIdx]?.toString().trim() ?? '';
                 const bookingDate = row[bookingIdx]?.toString().trim() ?? '';
@@ -371,14 +445,10 @@ window.uploadManager = function ($wire) {
                 entries.push({ purpose, amount, bookingDate });
             }
 
-            this.bankImportRows = entries;
-            this.bankImportCount = entries.length;
-            this.bankImportError = '';
-            this.bankImportStatus = '';
-            this.bankImportImported = 0;
-            this.bankImportMatched = 0;
-            this.bankImportPaidCorrect = 0;
-            this.bankImportMismatches = [];
+            this.resetBankImportState({
+                bankImportRows: entries,
+                bankImportCount: entries.length,
+            });
         },
 
         formatBankAmount(value) {
@@ -414,12 +484,12 @@ window.uploadManager = function ($wire) {
                 return;
             }
 
-            this.bankImportError = '';
-            this.bankImportStatus = '';
-            this.bankImportImported = 0;
-            this.bankImportMatched = 0;
-            this.bankImportPaidCorrect = 0;
-            this.bankImportMismatches = [];
+            const existingRows = this.bankImportRows;
+            const existingCount = this.bankImportCount;
+            this.resetBankImportState({
+                bankImportRows: existingRows,
+                bankImportCount: existingCount,
+            });
 
             const res = await $wire.verifyBankPayments(this.bankImportRows);
             if (!res || res.status !== 'ok') {

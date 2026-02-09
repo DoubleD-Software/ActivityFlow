@@ -1,7 +1,7 @@
 <x-filament::page>
     <div x-data="uploadManager($wire)" x-init="init()" class="space-y-8">
         <section class="space-y-4 border-b pb-4">
-            <h2 class="font-bold text-xl">Code Generation</h2>
+            <h2 class="font-bold text-xl">Code generation</h2>
             <input
                 type="file"
                 accept=".xlsx,.xls,.csv"
@@ -23,7 +23,7 @@
             <p x-show="done" class="text-success-600">Codes accepted, mappings auto-downloaded. KEEP THEM SAFE!</p>
         </section>
         <section class="space-y-4 border-b pb-4">
-            <h2 class="font-bold text-xl">Load Mappings</h2>
+            <h2 class="font-bold text-xl">Load mappings</h2>
             <input
                 type="file"
                 accept=".xlsx,.xls,.csv"

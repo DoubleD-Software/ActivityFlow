@@ -227,6 +227,14 @@ window.uploadManager = function ($wire, options = {}) {
             XLSX.writeFile(workbook, `voters_${formatted}.xlsx`);
         },
 
+        async downloadCurrentMappings() {
+            if (!this.localVoters.length) {
+                this.validityStatus = 'No local voters loaded.';
+                return;
+            }
+            await this.exportExcel();
+        },
+
         updateLocalStorage() {
             window.localStorage.setItem(STORAGE_KEY, JSON.stringify(this.localVoters));
             this.localCount = this.localVoters.length;

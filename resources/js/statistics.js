@@ -102,7 +102,7 @@ window.statisticsManager = function ($wire, maxPriorities = 2) {
             const headerBottom = ['Name', 'Total', 'Voted', 'Paid', 'Consent'];
 
             if (activities.length > 0) {
-                headerTop.push('Final Activity', ...Array(activities.length - 1));
+                headerTop.push('Final activity', ...Array(activities.length - 1));
                 headerBottom.push(...activities);
             }
 
@@ -137,11 +137,11 @@ window.statisticsManager = function ($wire, maxPriorities = 2) {
                 classesRows.push(totalLine);
             }
 
-            const votersHeader = ['Code', 'Name', 'Class', 'Voted', 'Paid', 'Consent', 'Final Activity'];
+            const votersHeader = ['Code', 'Name', 'Class', 'Voted', 'Paid', 'Consent', 'Final activity'];
             for (let p = 1; p <= priCount; p++) votersHeader.push(`Priority ${p}`);
             const votersRows = [votersHeader];
             const classesSet = new Set(classes);
-            const targetVoters = this.localVoters.filter(v => classesSet.has(v.class || ''));
+            const targetVoters = this.localVoters.filter(v => classesSet.has(v.class || '') && votersByCode[v.code]);
             const sortedVoters = [...targetVoters].sort((a, b) => {
                 const aInfo = votersByCode[a.code] || {};
                 const bInfo = votersByCode[b.code] || {};
@@ -181,8 +181,8 @@ window.statisticsManager = function ($wire, maxPriorities = 2) {
             const now = new Date();
             const pad = (n) => n.toString().padStart(2, '0');
             const formatted = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
-
-            XLSX.writeFile(workbook, `export_${formatted}.xlsx`);
+            const className = classes.length === 1 ? classes[0] : 'all';
+            XLSX.writeFile(workbook, `class_export_${formatted}_${className}.xlsx`);
         },
 
         async exportActivityExcel() {

@@ -50,6 +50,14 @@
                 <button
                     type="button"
                     class="fi-btn fi-btn-secondary"
+                    @click="downloadCurrentMappings"
+                    x-show="localCount > 0"
+                >
+                    Download current mappings
+                </button>
+                <button
+                    type="button"
+                    class="fi-btn fi-btn-secondary"
                     @click="clearLocal"
                 >
                     Clear local storage

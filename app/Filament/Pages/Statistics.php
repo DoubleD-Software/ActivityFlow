@@ -18,12 +18,13 @@ class Statistics extends Page
     // Array of buckets: [{ classId: string|int, codes: string[] }, ...]
     public function getExportData(array $buckets, ?int $maxPriorities = null): array
     {
+        $allCodes = DB::table('voters')->pluck('code')->unique()->values()->all();
         $bucketCol = collect($buckets)
             ->filter(fn ($b) => is_array($b))
-            ->map(function ($b) {
+            ->map(function ($b) use ($allCodes) {
                 $classId = isset($b['classId']) ? (string) $b['classId'] : '';
                 $codes = collect($b['codes'] ?? [])
-                    ->filter(fn ($c) => is_string($c) && trim($c) !== '')
+                    ->filter(fn ($c) => is_string($c) && trim($c) !== '' && in_array($c, $allCodes))
                     ->map(fn ($c) => trim((string) $c))
                     ->unique()
                     ->values()
@@ -74,7 +75,7 @@ class Statistics extends Page
             $priorityRows = DB::table('voter_priorities')
                 ->join('activities', 'activities.id', '=', 'voter_priorities.activity_id')
                 ->whereIn('voter_id', $voterIds->all())
-                ->whereBetween('priority', [0, max(1, $maxPriorities) - 1])
+                ->whereBetween('priority', [0, $maxPriorities - 1])
                 ->select('voter_priorities.voter_id', 'voter_priorities.priority', 'activities.name as activity_name')
                 ->get();
         }
@@ -96,7 +97,7 @@ class Statistics extends Page
             'paid' => 0,
             'consent' => 0,
             'final' => array_fill_keys($activities, 0),
-            'priorities' => array_fill(0, max(1, $maxPriorities), array_fill_keys($activities, 0)),
+            'priorities' => array_fill(0, $maxPriorities, array_fill_keys($activities, 0)),
         ];
 
         foreach ($bucketCol as $bucket) {
@@ -105,7 +106,7 @@ class Statistics extends Page
             $total = $codesForClass->count();
             $voted = 0; $paid = 0; $consent = 0;
             $finalCounts = array_fill_keys($activities, 0);
-            $priorityCounts = array_fill(0, max(1, $maxPriorities), array_fill_keys($activities, 0));
+            $priorityCounts = array_fill(0, $maxPriorities, array_fill_keys($activities, 0));
             foreach ($codesForClass as $code) {
                 $row = $byCode->get($code);
                 if ($row) {
@@ -120,7 +121,7 @@ class Statistics extends Page
                     }
                     $vid = (int) $row->id;
                     if (isset($priorityByVoter[$vid])) {
-                        for ($p = 1; $p <= max(1, $maxPriorities); $p++) {
+                        for ($p = 1; $p <= $maxPriorities; $p++) {
                             $an = $priorityByVoter[$vid][$p] ?? null;
                             if ($an && isset($priorityCounts[$p-1][$an])) {
                                 $priorityCounts[$p-1][$an]++;
@@ -147,7 +148,7 @@ class Statistics extends Page
             foreach ($finalCounts as $an => $cnt) {
                 $totalAccumulator['final'][$an] += $cnt;
             }
-            for ($p = 0; $p < max(1, $maxPriorities); $p++) {
+            for ($p = 0; $p < $maxPriorities; $p++) {
                 foreach ($priorityCounts[$p] as $an => $cnt) {
                     $totalAccumulator['priorities'][$p][$an] += $cnt;
                 }
@@ -157,24 +158,19 @@ class Statistics extends Page
         $votersByCode = [];
         foreach ($codes as $code) {
             $row = $byCode->get($code);
-            $voted = $row && !is_null($row->voted_at);
-            $paid = $row && !is_null($row->paid_at);
-            $consent = $row && !is_null($row->consent_received_at);
+            if (!$row) continue;
+            $voted = !is_null($row->voted_at);
+            $paid = !is_null($row->paid_at);
+            $consent = !is_null($row->consent_received_at);
             $finalActivity = '';
-            if ($row && !is_null($row->priority_id)) {
+            if (!is_null($row->priority_id)) {
                 $fa = $finalActivitiesByPriorityId->get($row->priority_id);
                 $finalActivity = $fa->activity_name ?? '';
             }
             $priorityNames = [];
-            if ($row) {
-                $vid = (int) $row->id;
-                for ($p = 1; $p <= max(1, $maxPriorities); $p++) {
-                    $priorityNames[] = $priorityByVoter[$vid][$p] ?? '';
-                }
-            } else {
-                for ($p = 1; $p <= max(1, $maxPriorities); $p++) {
-                    $priorityNames[] = '';
-                }
+            $vid = (int) $row->id;
+            for ($p = 1; $p <= $maxPriorities; $p++) {
+                $priorityNames[] = $priorityByVoter[$vid][$p] ?? '';
             }
             $votersByCode[$code] = [
                 'voted' => $voted,
@@ -192,7 +188,7 @@ class Statistics extends Page
             'totalRow' => $totalAccumulator,
             'votersByCode' => (object) $votersByCode,
             'classesOrder' => $classesOrder,
-            'maxPriorities' => max(1, $maxPriorities),
+            'maxPriorities' => $maxPriorities,
         ];
     }
 

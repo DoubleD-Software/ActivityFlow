@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { buildRegex, generateCode } from './code-pattern';
+import { buildRegex, buildRegexBody, generateCode } from './code-pattern';
 
 const STORAGE_KEY = 'votersExport';
 
@@ -261,6 +261,15 @@ window.uploadManager = function ($wire, options = {}) {
             return this.codeRegex.test(String(value));
         },
 
+        extractPurposeCodes(value) {
+            if (!this.codePatternValid || value === null || value === undefined) return [];
+            const body = buildRegexBody(this.codePattern);
+            if (!body) return [];
+            const regex = new RegExp(body, 'gi');
+            const matches = String(value).match(regex) ?? [];
+            return Array.from(new Set(matches));
+        },
+
         async loadExportFile(event) {
             const file = event.target.files?.[0];
             if (!file) return;
@@ -460,7 +469,9 @@ window.uploadManager = function ($wire, options = {}) {
                 const amount = row[amountIdx]?.toString().trim() ?? '';
                 const bookingDate = row[bookingIdx]?.toString().trim() ?? '';
                 if (!purpose && !amount) continue;
-                entries.push({ purpose, amount, bookingDate });
+                const codes = this.extractPurposeCodes(purpose);
+                if (!codes.length) continue;
+                entries.push({ codes, amount, bookingDate });
             }
 
             this.resetBankImportState({

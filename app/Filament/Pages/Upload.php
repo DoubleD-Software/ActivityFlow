@@ -3,10 +3,8 @@
 namespace App\Filament\Pages;
 
 use App\Models\Voter;
-use App\Settings\GeneralSettings;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 
@@ -125,25 +123,16 @@ class Upload extends Page
 
     public function verifyBankPayments(array $rows): array
     {
-        $patternSource = trim((string) app(GeneralSettings::class)->code_pattern);
-        if ($patternSource === '') {
-            return [
-                'status' => 'error',
-                'message' => 'Code pattern not configured.',
-            ];
-        }
-        $pattern = '/' . str_replace('/', '\/', $patternSource) . '/i';
-
         $cleanRows = collect($rows)
             ->filter(fn ($row) => is_array($row))
             ->map(function ($row) {
                 return [
-                    'purpose' => trim((string) ($row['purpose'] ?? '')),
+                    'codes' => $row['codes'] ?? [],
                     'amount' => $this->parseBankAmount($row['amount'] ?? null),
                     'bookingDate' => $this->parseBankDate($row['bookingDate'] ?? null),
                 ];
             })
-            ->filter(fn ($row) => $row['purpose'] !== '' && !is_null($row['amount']))
+            ->filter(fn ($row) => !empty($row['codes']) && !is_null($row['amount']))
             ->values();
 
         $importedRows = $cleanRows->count();
@@ -158,13 +147,10 @@ class Upload extends Page
             ];
         }
 
-        $rowsWithCodes = $cleanRows->map(function ($row) use ($pattern) {
-            $upper = Str::upper($row['purpose']);
-            preg_match_all($pattern, $upper, $matches);
-            $codes = array_values(array_unique($matches[0] ?? []));
+        $rowsWithCodes = $cleanRows->map(function ($row) {
             return [
                 'amount' => $row['amount'],
-                'codes' => $codes,
+                'codes' => $row['codes'],
                 'bookingDate' => $row['bookingDate'] ?? null,
             ];
         });

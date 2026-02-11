@@ -121,8 +121,6 @@ class Upload extends Page
         } catch (\Throwable) {
             return null;
         }
-
-        return null;
     }
 
     public function verifyBankPayments(array $rows): array
@@ -155,6 +153,7 @@ class Upload extends Page
                 'importedRows' => 0,
                 'matchedCodes' => 0,
                 'paidCorrect' => 0,
+                'duplicateCodes' => [],
                 'mismatches' => [],
             ];
         }
@@ -170,6 +169,13 @@ class Upload extends Page
             ];
         });
 
+        $duplicateCodes = $rowsWithCodes
+            ->flatMap(fn ($row) => $row['codes'])
+            ->countBy()
+            ->filter(fn ($count) => $count > 1)
+            ->keys()
+            ->values();
+
         $allCodes = $rowsWithCodes
             ->flatMap(fn ($row) => $row['codes'])
             ->unique()
@@ -181,6 +187,7 @@ class Upload extends Page
                 'importedRows' => $importedRows,
                 'matchedCodes' => 0,
                 'paidCorrect' => 0,
+                'duplicateCodes' => $duplicateCodes->all(),
                 'mismatches' => [],
             ];
         }
@@ -259,6 +266,7 @@ class Upload extends Page
             'importedRows' => $importedRows,
             'matchedCodes' => $voters->count(),
             'paidCorrect' => $paidCorrect,
+            'duplicateCodes' => $duplicateCodes->all(),
             'mismatches' => $mismatches,
         ];
     }

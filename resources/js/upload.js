@@ -116,6 +116,7 @@ window.uploadManager = function ($wire, options = {}) {
         bankImportImported: 0,
         bankImportMatched: 0,
         bankImportPaidCorrect: 0,
+        bankImportDuplicates: [],
         bankImportMismatches: [],
 
         async init() {
@@ -339,6 +340,7 @@ window.uploadManager = function ($wire, options = {}) {
             this.bankImportImported = 0;
             this.bankImportMatched = 0;
             this.bankImportPaidCorrect = 0;
+            this.bankImportDuplicates = [];
             this.bankImportMismatches = [];
             Object.assign(this, overrides);
         },
@@ -516,6 +518,7 @@ window.uploadManager = function ($wire, options = {}) {
             this.bankImportImported = res.importedRows ?? 0;
             this.bankImportMatched = res.matchedCodes ?? 0;
             this.bankImportPaidCorrect = res.paidCorrect ?? 0;
+            this.bankImportDuplicates = Array.isArray(res.duplicateCodes) ? res.duplicateCodes : [];
             this.bankImportMismatches = Array.isArray(res.mismatches) ? res.mismatches : [];
             this.bankImportStatus = `Imported ${this.bankImportImported} rows. Matched ${this.bankImportMatched} codes. Correctly paid ${this.bankImportPaidCorrect}.`;
         },

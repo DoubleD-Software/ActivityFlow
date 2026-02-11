@@ -120,6 +120,16 @@
                         </ul>
                     </div>
                 </template>
+                <template x-if="bankImportDuplicates.length">
+                    <div>
+                        <p class="font-semibold text-warning-600">Duplicate codes in this import:</p>
+                        <ul class="list-disc list-inside text-xs">
+                            <template x-for="(code, index) in bankImportDuplicates" :key="index">
+                                <li x-text="code"></li>
+                            </template>
+                        </ul>
+                    </div>
+                </template>
             </div>
         </section>
     </div>

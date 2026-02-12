@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Voters\Schemas;
 use App\Enums\ActivityFieldType;
 use App\Models\Activity;
 use App\Models\ActivityField;
+use App\Models\VoterPriority;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -240,6 +241,21 @@ class VoterForm
                     })
                     ->itemNumbers(false)
                     ->collapsible(),
+                TextInput::make('final_price')
+                    ->label('Final price')
+                    ->disabled()
+                    ->dehydrated(false)
+                    ->suffix(' €')
+                    ->formatStateUsing(function (Get $get): ?string {
+                        $priorityId = $get('priority_id');
+                        if (!$priorityId) {
+                            return null;
+                        }
+                        $priority = VoterPriority::query()
+                            ->with(['activity', 'fields.field'])
+                            ->find($priorityId);
+                        return $priority?->calculatePrice();
+                    }),
             ]);
     }
 

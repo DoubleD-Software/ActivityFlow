@@ -18,6 +18,14 @@ return new class extends Migration
             $table->integer('priority')->default(0);
             $table->timestamps();
         });
+
+        Schema::table('voters', function (Blueprint $table) {
+            $table->foreign('priority_id')
+                ->references('id')
+                ->on('voter_priorities')
+                ->nullOnDelete();
+        });
+
     }
 
     /**
@@ -25,6 +33,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        Schema::table('voters', function (Blueprint $table) {
+            $table->dropForeign(['priority_id']);
+        });
+
         Schema::dropIfExists('voter_priorities');
     }
 };

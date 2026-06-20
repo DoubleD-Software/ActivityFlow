@@ -30,18 +30,19 @@ class VoterPriority extends Model
 
     public function calculatePrice(): float
     {
-        $basePrice = $this->activity->base_price;
-        $fields = $this->fields()->with('field')->get();
+        $basePrice = (float) ($this->activity->base_price ?? 0);
+        $fields = $this->fields()->with('field.options')->get();
         $modifierSum = $fields
             ->filter(function ($field) {
                 return $field->field
                     && $field->field->type === ActivityFieldType::Select->value;
             })
             ->map(function ($field) {
-                $data = is_array($field->value)
-                    ? $field->value
-                    : json_decode($field->value ?? '{}', true);
-                return $data['price_modifier'] ?? 0;
+                $optionId = (int) $field->value;
+                if (!$optionId) {
+                    return 0;
+                }
+                return (float) ($field->field->options->firstWhere('id', $optionId)?->price_modifier ?? 0);
             })->sum();
         return $basePrice + $modifierSum;
     }

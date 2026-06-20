@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ActivityFieldType;
 use App\Models\Activity;
 use App\Models\ActivityField;
 use App\Models\Voter;
@@ -12,7 +13,7 @@ use function Livewire\Volt\{mount, state};
 $priorityIds = session('priorities', []);
 $answers = session('activity_answers', []);
 $activities = Activity::whereIn('id', $priorityIds)
-    ->with('fields')
+    ->with('fields.options')
     ->get()
     ->sortBy(fn($activity) => array_search($activity->id, $priorityIds))
     ->values();
@@ -62,23 +63,20 @@ $save = function () use ($answerCount, $answers, $priorityIds) {
                 if ($optionIndex === null || $optionIndex === '') {
                     continue;
                 }
-                $field = ActivityField::find($fieldId);
-                if (!$field) {
+                $field = ActivityField::query()
+                    ->with('options')
+                    ->find($fieldId);
+                if (!$field || $field->type !== ActivityFieldType::Select->value) {
                     continue;
                 }
-                $parts = explode(';', $field->options);
-                $idx = (int)$optionIndex;
-                $label = $parts[$idx * 2] ?? null;
-                $modifier = $parts[$idx * 2 + 1] ?? null;
-                $valuePayload = [
-                    'index' => $idx,
-                    'label' => $label,
-                    'price_modifier' => $modifier !== null ? (float)$modifier : 0,
-                ];
+                $option = $field->options->firstWhere('id', (int) $optionIndex);
+                if (!$option) {
+                    continue;
+                }
                 VoterActivityField::create([
                     'priority_id' => $priority->id,
                     'activity_field_id' => $field->id,
-                    'value' => json_encode($valuePayload),
+                    'value' => (string) $option->id,
                 ]);
             }
         }

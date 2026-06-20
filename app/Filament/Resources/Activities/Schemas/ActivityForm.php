@@ -3,13 +3,14 @@
 namespace App\Filament\Resources\Activities\Schemas;
 
 use App\Enums\ActivityFieldType;
-use App\Models\ActivityField;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 
 class ActivityForm
@@ -58,15 +59,43 @@ class ActivityForm
                             ->numeric()
                             ->suffix('€')
                             ->visible(fn($get) => $get('type') !== ActivityFieldType::Select->value),
-                        TextInput::make('options')
+                        Repeater::make('options')
+                            ->relationship('options')
                             ->label('Select options')
-                            ->placeholder('By Train;2;By Plane;55')
-                            ->required()
-                            ->helperText('(value;modifier;value;modifier...)')
+                            ->schema([
+                                Hidden::make('id'),
+                                TextInput::make('label')
+                                    ->required(),
+                                TextInput::make('price_modifier')
+                                    ->numeric()
+                                    ->default(0)
+                                    ->required()
+                                    ->suffix('€'),
+                            ])
+                            ->minItems(1)
+                            ->defaultItems(1)
+                            ->addActionLabel('Add option')
+                            ->grid(2)
+                            ->visible(fn($get) => $get('type') === ActivityFieldType::Select->value),
+                        Select::make('default_value')
+                            ->label('Default value')
+                            ->placeholder('No default')
+                            ->native(false)
+                            ->options(function (Get $get): array {
+                                $options = $get('options') ?? [];
+                                if (!is_array($options)) {
+                                    return [];
+                                }
+                                return collect($options)
+                                    ->filter(fn ($option) => !blank($option['id'] ?? null) && !blank($option['label'] ?? null))
+                                    ->mapWithKeys(fn ($option) => [(string) $option['id'] => (string) $option['label']])
+                                    ->all();
+                            })
+                            ->helperText('For new select options, save the activity first so option IDs exist.')
                             ->visible(fn($get) => $get('type') === ActivityFieldType::Select->value),
                         TextInput::make('default_value')
                             ->label('Default value')
-                            ->helperText('Use the value part from the options for select type fields.'),
+                            ->visible(fn($get) => $get('type') !== ActivityFieldType::Select->value),
                         Toggle::make('required'),
                     ])
                     ->columnSpan('full')

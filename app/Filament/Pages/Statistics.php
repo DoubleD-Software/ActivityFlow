@@ -207,7 +207,7 @@ class Statistics extends Page
     /* This thing outputs this:
      * - activity: { id, name }
      * - fields: [ { id, label, required, options: [ { index, label } ] } ]
-     * - overview: { totalFinal:int, paid:int, fieldCounts: { [fieldId]: { options: { [index]: count }, unset?: int } } }
+     * - overview: { totalFinal:int, paid:int, fieldCounts: { [fieldId]: { options: { [optionId]: count }, unset?: int } } }
      * - votersByCode: { [code]: { paid: bool, answers: { [fieldId]: { index:int|null, label:string|null } } } }
      */
     public function getActivityExportData(int $activityId): array
@@ -247,31 +247,42 @@ class Statistics extends Page
         $fieldRows = DB::table('activity_fields')
             ->where('activity_id', $activityId)
             ->where('type', ActivityFieldType::Select->value)
-            ->select('id', 'label', 'required', 'options')
+            ->select('id', 'label', 'required')
             ->orderBy('id')
             ->get();
+        $fieldIds = $fieldRows->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $optionsByField = collect();
+        if (!empty($fieldIds)) {
+            $optionsByField = DB::table('activity_field_options')
+                ->whereIn('activity_field_id', $fieldIds)
+                ->select('id', 'activity_field_id', 'label')
+                ->orderBy('id')
+                ->get()
+                ->groupBy('activity_field_id');
+        }
         $fields = [];
-        $fieldIds = [];
+        $optionLabelsByField = [];
         foreach ($fieldRows as $fr) {
-            $opts = [];
-            $optionsRaw = trim((string) ($fr->options ?? ''), " \t\n\r\0\x0B\"'"); // trim from DB
-            $parts = explode(';', $optionsRaw);
-            for ($i = 0; $i < count($parts); $i += 2) {
-                $label = $parts[$i] ?? null;
-                if ($label === null) continue;
-                $label = trim($label, " \t\n\r\0\x0B\"'");
-                $opts[] = [
-                    'index' => (int) ($i / 2),
-                    'label' => $label,
-                ];
-            }
+            $fieldId = (int) $fr->id;
+            $opts = ($optionsByField->get($fieldId) ?? collect())
+                ->map(function ($option) use (&$optionLabelsByField, $fieldId) {
+                    $optionId = (int) $option->id;
+                    $label = (string) $option->label;
+                    $optionLabelsByField[$fieldId][$optionId] = $label;
+
+                    return [
+                        'index' => $optionId,
+                        'label' => $label,
+                    ];
+                })
+                ->values()
+                ->all();
             $fields[] = [
-                'id' => (int) $fr->id,
+                'id' => $fieldId,
                 'label' => (string) $fr->label,
                 'required' => (bool) $fr->required,
                 'options' => $opts,
             ];
-            $fieldIds[] = (int) $fr->id;
         }
 
         $fieldCounts = [];
@@ -313,9 +324,15 @@ class Statistics extends Page
                 $index = null;
                 $label = null;
                 if (!is_null($raw)) {
-                    $data = is_array($raw) ? $raw : json_decode($raw ?? '{}', true);
-                    $index = isset($data['index']) ? (int) $data['index'] : null;
-                    $label = $data['label'] ?? null;
+                    if (is_numeric($raw)) {
+                        $index = (int) $raw;
+                    } else {
+                        $data = is_array($raw) ? $raw : json_decode($raw ?? '{}', true);
+                        $index = is_array($data) && isset($data['option_id'])
+                            ? (int) $data['option_id']
+                            : null;
+                    }
+                    $label = $index ? ($optionLabelsByField[$fid][$index] ?? null) : null;
                 }
                 $answers[$fid] = [
                     'index' => $index,

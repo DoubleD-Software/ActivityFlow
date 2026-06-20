@@ -82,6 +82,7 @@ class VoterForm
                                 $activityFields = ActivityField::query()
                                     ->where('activity_id', $activityId)
                                     ->where('type', ActivityFieldType::Select->value)
+                                    ->with('options')
                                     ->get();
                                 foreach ($activityFields as $field) {
                                     if (isset($fieldsById[$field->id])) {
@@ -89,7 +90,7 @@ class VoterForm
                                     } else {
                                         $mergedFields[] = [
                                             'activity_field_id' => $field->id,
-                                            'value' => null,
+                                            'value' => self::defaultOptionValue($field),
                                         ];
                                     }
                                 }
@@ -150,26 +151,20 @@ class VoterForm
                                         if (!$fieldId) {
                                             return [];
                                         }
-                                        $field = ActivityField::find($fieldId);
+                                        $field = ActivityField::query()
+                                            ->with('options')
+                                            ->find($fieldId);
                                         if (!$field || $field->type !== ActivityFieldType::Select->value) {
                                             return [];
                                         }
-                                        $parts = explode(';', (string) $field->options);
-                                        $options = [];
-                                        for ($i = 0; $i < count($parts); $i += 2) {
-                                            $label = $parts[$i] ?? null;
-                                            if ($label === null) {
-                                                continue;
-                                            }
-                                            $modifier = isset($parts[$i + 1]) ? (float) $parts[$i + 1] : 0;
-                                            $labelWithPrice = $label;
-                                            if ($modifier != 0.0) {
-                                                $sign = $modifier > 0 ? '+' : '';
-                                                $labelWithPrice .= ' (' . $sign . number_format($modifier) . ' €)';
-                                            }
-                                            $options[$i / 2] = $labelWithPrice;
-                                        }
-                                        return $options;
+                                        return $field->options
+                                            ->mapWithKeys(fn ($option) => [
+                                                (string) $option->id => self::formatOptionLabel(
+                                                    (string) $option->label,
+                                                    (float) $option->price_modifier,
+                                                ),
+                                            ])
+                                            ->all();
                                     })
                                     ->required(function (Get $get): bool {
                                         $fieldId = $get('activity_field_id');
@@ -182,40 +177,22 @@ class VoterForm
                                         if (blank($state)) {
                                             return null;
                                         }
+                                        if (is_numeric($state)) {
+                                            return (string) $state;
+                                        }
                                         if (is_array($state)) {
-                                            return $state['index'] ?? null;
+                                            return $state['option_id'] ?? $state['id'] ?? null;
                                         }
                                         $decoded = json_decode($state, true);
-                                        if (!is_array($decoded)) {
-                                            return null;
-                                        }
-                                        return $decoded['index'] ?? null;
+                                        return is_array($decoded)
+                                            ? ($decoded['option_id'] ?? $decoded['id'] ?? null)
+                                            : null;
                                     })
-                                    ->dehydrateStateUsing(function ($state, Get $get) {
+                                    ->dehydrateStateUsing(function ($state) {
                                         if ($state === null || $state === '') {
                                             return null;
                                         }
-                                        $fieldId = $get('activity_field_id');
-                                        if (!$fieldId) {
-                                            return null;
-                                        }
-                                        $field = ActivityField::find($fieldId);
-                                        if (!$field || $field->type !== ActivityFieldType::Select->value) {
-                                            return null;
-                                        }
-                                        // Trim wrapping quotes from options string like "Hello;0;No Hello;5"
-                                        $optionsRaw = trim((string) $field->options, " \t\n\r\0\x0B\"'");
-                                        $parts = explode(';', $optionsRaw);
-                                        $idx = (int) $state;
-                                        $label = $parts[$idx * 2] ?? null;
-                                        $modifier = $parts[$idx * 2 + 1] ?? null;
-                                        $label = $label !== null ? trim((string) $label, " \t\n\r\0\x0B\"'") : null;
-                                        $modifier = $modifier !== null ? trim((string) $modifier, " \t\n\r\0\x0B\"'") : null;
-                                        return json_encode([
-                                            'index' => $idx,
-                                            'label' => $label,
-                                            'price_modifier' => $modifier !== null ? (float) $modifier : 0,
-                                        ]);
+                                        return (string) $state;
                                     }),
                             ]),
                     ])
@@ -267,12 +244,35 @@ class VoterForm
         return ActivityField::query()
             ->where('activity_id', $activityId)
             ->where('type', ActivityFieldType::Select->value)
+            ->with('options')
             ->get()
             ->map(fn (ActivityField $field) => [
                 'activity_field_id' => $field->id,
-                'value' => null,
+                'value' => self::defaultOptionValue($field),
             ])
             ->values()
             ->all();
+    }
+
+    protected static function defaultOptionValue(ActivityField $field): ?string
+    {
+        if (blank($field->default_value)) {
+            return null;
+        }
+
+        $optionId = (int) $field->default_value;
+
+        return $field->options->contains('id', $optionId) ? (string) $optionId : null;
+    }
+
+    protected static function formatOptionLabel(string $label, float $modifier): string
+    {
+        if ($modifier == 0.0) {
+            return $label;
+        }
+
+        $sign = $modifier > 0 ? '+' : '';
+
+        return $label . ' (' . $sign . number_format($modifier) . ' €)';
     }
 }

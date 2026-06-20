@@ -6,7 +6,7 @@ use App\Settings\GeneralSettings;
 use function Livewire\Volt\{mount, state};
 
 $priorityIds = session('priorities', []);
-$activities = Activity::with('fields')
+$activities = Activity::with('fields.options')
     ->whereIn('id', $priorityIds)
     ->get()
     ->sortBy(fn($activity) => array_search($activity->id, $priorityIds))
@@ -27,6 +27,20 @@ mount(function () use ($priorityIds, $activities) {
         return redirect()->route('flow.terms');
     }
     session()->remove('activity_answers');
+
+    $defaults = [];
+    foreach ($activities as $activity) {
+        foreach ($activity->fields as $field) {
+            if ($field->type !== ActivityFieldType::Select->value || blank($field->default_value)) {
+                continue;
+            }
+            $optionId = (int) $field->default_value;
+            if ($field->options->contains('id', $optionId)) {
+                $defaults[$activity->id][$field->id] = (string) $optionId;
+            }
+        }
+    }
+    $this->answers = $defaults;
 });
 
 $clearAnswerError = fn(int $activityId, int $fieldId) => $this->resetErrorBag("answers.$activityId.$fieldId");
@@ -48,9 +62,7 @@ $save = function () {
                 continue;
             }
             if ($value !== null && $value !== '') {
-                $parts = explode(';', $field->options);
-                $maxIndex = intdiv(count($parts), 2) - 1;
-                if (!is_numeric($value) || $value < 0 || $value > $maxIndex) {
+                if (!is_numeric($value) || !$field->options->contains('id', (int) $value)) {
                     $this->addError(
                         "answers.$answerPath",
                         'Ungültige Auswahl.'
@@ -61,6 +73,11 @@ $save = function () {
     }
     if ($this->getErrorBag()->isNotEmpty()) {
         return;
+    }
+    foreach ($this->activities as $activity) {
+        if ($activity->fields->isNotEmpty() && !isset($this->answers[$activity->id])) {
+            $this->answers[$activity->id] = [];
+        }
     }
     session()->put('activity_answers', $this->answers);
     return redirect()->route('flow.terms');
@@ -87,12 +104,10 @@ $back = function () {
                     if ($selectedIndex === null || $selectedIndex === '') {
                         continue;
                     }
-                    $parts = explode(';', $field->options);
-                    $idx = (int) $selectedIndex;
-                    $modifier = isset($parts[$idx * 2 + 1]) ? (float) $parts[$idx * 2 + 1] : 0;
-                    $totalModifier += $modifier;
+                    $selectedOption = $field->options->firstWhere('id', (int) $selectedIndex);
+                    $totalModifier += (float) ($selectedOption?->price_modifier ?? 0);
                 }
-                $currentPrice = $activity->base_price + $totalModifier;
+                $currentPrice = (float) ($activity->base_price ?? 0) + $totalModifier;
             @endphp
             <x-card shadow>
                 <div class="flex flex-row justify-between items-center">
@@ -113,20 +128,15 @@ $back = function () {
                             @if($field->type === ActivityFieldType::Select->value)
                                 @php
                                     $parsedOptions = [];
-                                    $parts = explode(';', $field->options);
-                                    for ($i = 0; $i < count($parts); $i += 2) {
-                                        $label = $parts[$i] ?? null;
-                                        $modifier = isset($parts[$i + 1]) ? (float) $parts[$i + 1] : 0;
-                                        if ($label === null) {
-                                            continue;
-                                        }
-                                        $labelWithPrice = $label;
+                                    foreach ($field->options as $option) {
+                                        $modifier = (float) $option->price_modifier;
+                                        $labelWithPrice = $option->label;
                                         if ($modifier != 0) {
                                             $sign = $modifier > 0 ? '+' : '';
                                             $labelWithPrice .= ' (' . $sign . number_format($modifier) . ' €)';
                                         }
                                         $parsedOptions[] = [
-                                            'id' => $i / 2, // option index
+                                            'id' => (string) $option->id,
                                             'label' => $labelWithPrice,
                                             'modifier' => $modifier,
                                         ];

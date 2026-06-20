@@ -10,18 +10,19 @@ class ActivityField extends Model
         'activity_id',
         'label',
         'type',
-        'options',
         'default_value',
         'required',
-    ];
-
-    protected $casts = [
-        'options' => 'array',
+        'price_modifier',
     ];
 
     public function activity()
     {
         return $this->belongsTo(Activity::class);
+    }
+
+    public function options()
+    {
+        return $this->hasMany(ActivityFieldOption::class)->orderBy('id');
     }
 
     public function voterAnswers()

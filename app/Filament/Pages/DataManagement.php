@@ -453,30 +453,21 @@ class DataManagement extends Page
             ->where('activity_id', $activityId)
             ->where('type', ActivityFieldType::Select->value)
             ->whereNotNull('default_value')
-            ->select('id', 'options', 'default_value')
+            ->select('id', 'default_value')
             ->get();
 
         $defaults = [];
         foreach ($fields as $field) {
-            $defaultLabel = trim((string) $field->default_value);
-            if ($defaultLabel === '') {
+            $optionId = (int) $field->default_value;
+            if (!$optionId) {
                 continue;
             }
-            $optionsRaw = trim((string) ($field->options ?? ''), " \t\n\r\0\x0B\"'");
-            $parts = $optionsRaw === '' ? [] : explode(';', $optionsRaw);
-            for ($i = 0; $i < count($parts); $i += 2) {
-                $label = $parts[$i] ?? null;
-                if ($label === null) {
-                    continue;
-                }
-                $label = trim((string) $label, " \t\n\r\0\x0B\"'");
-                if ($label === $defaultLabel) {
-                    $defaults[(int) $field->id] = [
-                        'index' => (int) ($i / 2),
-                        'label' => $label,
-                    ];
-                    break;
-                }
+            $optionExists = DB::table('activity_field_options')
+                ->where('id', $optionId)
+                ->where('activity_field_id', (int) $field->id)
+                ->exists();
+            if ($optionExists) {
+                $defaults[(int) $field->id] = $optionId;
             }
         }
 
@@ -489,14 +480,11 @@ class DataManagement extends Page
             return;
         }
         $rows = [];
-        foreach ($defaults as $fieldId => $payload) {
+        foreach ($defaults as $fieldId => $optionId) {
             $rows[] = [
                 'priority_id' => $priorityId,
                 'activity_field_id' => (int) $fieldId,
-                'value' => json_encode([
-                    'index' => (int) $payload['index'],
-                    'label' => (string) $payload['label'],
-                ]),
+                'value' => (string) $optionId,
                 'created_at' => now(),
                 'updated_at' => now(),
             ];

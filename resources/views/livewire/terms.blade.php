@@ -17,6 +17,7 @@ $activities = Activity::whereIn('id', $priorityIds)
     ->sortBy(fn($activity) => array_search($activity->id, $priorityIds))
     ->values();
 $answerCount = $activities->filter(fn($a) => $a->fields->isNotEmpty())->count();
+$priorityCount = app(GeneralSettings::class)->priority_count;
 
 state([
     'generalTerms' => app(GeneralSettings::class)->general_terms,

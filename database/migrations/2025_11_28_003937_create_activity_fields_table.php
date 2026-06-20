@@ -18,6 +18,7 @@ return new class extends Migration
             $table->string('label');
             $table->enum('type', array_column(ActivityFieldType::cases(), 'value'));
             $table->text('options')->nullable();
+            $table->text('default_value')->nullable();
             $table->boolean('required')->default(false);
             $table->decimal('price_modifier', 10)->nullable();
             $table->timestamps();

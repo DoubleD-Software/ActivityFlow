@@ -15,6 +15,8 @@ return new class extends Migration
             $table->id();
             $table->string('name')->unique();
             $table->string('description')->nullable();
+            $table->string('template_description')->nullable();
+            $table->string('template_terms')->nullable();
             $table->string('terms')->nullable();
             $table->decimal('base_price', 10)->nullable();
             $table->string('info_file')->nullable();

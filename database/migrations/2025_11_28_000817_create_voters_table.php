@@ -17,6 +17,7 @@ return new class extends Migration
             $table->foreignId("priority_id")->nullable()->index();
             $table->timestamp("voted_at")->nullable();
             $table->timestamp("paid_at")->nullable();
+            $table->timestamp("consent_received_at")->nullable();
             $table->decimal("amount_paid", 10)->nullable();
             $table->timestamps();
         });

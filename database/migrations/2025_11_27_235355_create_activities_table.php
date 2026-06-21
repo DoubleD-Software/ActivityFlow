@@ -19,6 +19,7 @@ return new class extends Migration
             $table->string('template_terms')->nullable();
             $table->string('terms')->nullable();
             $table->decimal('base_price', 10)->nullable();
+            $table->decimal('operating_cost', 10)->nullable();
             $table->string('info_file')->nullable();
             $table->integer('max_participants')->nullable();
             $table->timestamps();

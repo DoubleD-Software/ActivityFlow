@@ -28,6 +28,10 @@ class ActivityForm
                 TextInput::make('base_price')
                     ->numeric()
                     ->suffix($priceSuffix),
+                TextInput::make('operating_cost')
+                    ->numeric()
+                    ->hint('The price for the entire activity, is used to calculate the financial overview of this event.')
+                    ->suffix($priceSuffix),
                 Textarea::make('description')
                     ->autosize(),
                 Textarea::make('template_description')

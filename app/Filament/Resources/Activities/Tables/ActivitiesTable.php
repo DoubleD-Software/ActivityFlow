@@ -31,6 +31,10 @@ class ActivitiesTable
                     ->numeric()
                     ->suffix($priceSuffix)
                     ->sortable(),
+                TextColumn::make('operating_cost')
+                    ->numeric()
+                    ->suffix($priceSuffix)
+                    ->sortable(),
                 TextColumn::make('max_voters')
                     ->sortable(),
                 TextColumn::make('info_file')

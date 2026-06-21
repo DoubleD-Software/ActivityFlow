@@ -56,7 +56,7 @@ class ActivityForm
                             ->options([
                                 ActivityFieldType::Text->value => 'Text Input',
                                 ActivityFieldType::Boolean->value => 'Yes/No',
-                                ActivityFieldType::Select->value => 'Dropdown Select',
+                                ActivityFieldType::Select->value => 'Select',
                                 ActivityFieldType::Textarea->value => 'Textarea',
                                 ActivityFieldType::Number->value => 'Number Input',
                             ])
@@ -72,17 +72,20 @@ class ActivityForm
                             ->schema([
                                 Hidden::make('id'),
                                 TextInput::make('label')
+                                    ->columnSpan(3)
                                     ->required(),
                                 TextInput::make('price_modifier')
+                                    ->columnSpan(1)
                                     ->numeric()
                                     ->default(0)
                                     ->required()
                                     ->suffix($priceSuffix),
                             ])
+                            ->columns(4)
                             ->minItems(1)
                             ->defaultItems(1)
                             ->addActionLabel('Add option')
-                            ->grid(2)
+                            ->grid(1)
                             ->visible(fn($get) => $get('type') === ActivityFieldType::Select->value),
                         Select::make('default_value')
                             ->label('Default value')

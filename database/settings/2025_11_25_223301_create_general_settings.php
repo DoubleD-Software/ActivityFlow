@@ -8,7 +8,6 @@ return new class extends SettingsMigration
     public function up(): void
     {
         $this->migrator->add('general.event_name', 'Awesome Event');
-        $this->migrator->add('general.general_terms', 'These are the general terms.');
         $this->migrator->add('general.locale', 'DE');
         $this->migrator->add('general.phase', 'Idle');
         $this->migrator->add('general.show_activity_overview', true);
@@ -17,7 +16,8 @@ return new class extends SettingsMigration
         $this->migrator->add('general.price_suffix', '€');
         $this->migrator->add('general.phase_1_end', Carbon::now()->addWeeks(2));
         $this->migrator->add('general.phase_2_end', Carbon::now()->addWeeks(4));
-        $this->migrator->add('general.phase_1_generator', 'PDF Generator for Phase 1');
-        $this->migrator->add('general.phase_2_generator', 'PDF Generator for Phase 2');
+        $this->migrator->add('content.general_terms', 'These are the general terms.');
+        $this->migrator->add('content.phase_1_generator', 'PDF Generator for Phase 1');
+        $this->migrator->add('content.phase_2_generator', 'PDF Generator for Phase 2');
     }
 };

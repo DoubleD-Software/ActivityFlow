@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Settings\ContentSettings;
+use BackedEnum;
+use Filament\Forms\Components\Textarea;
+use Filament\Pages\SettingsPage;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+
+class Content extends SettingsPage
+{
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
+    protected static string|null|\UnitEnum $navigationGroup = 'Settings';
+
+    protected static string $settings = ContentSettings::class;
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Textarea::make('general_terms')
+                    ->helperText('General terms and conditions displayed alongside activity specific ones when voting.')
+                    ->autosize()
+                    ->required(),
+                Textarea::make('phase_1_generator')
+                    ->helperText('Typst source for the phase 1 PDFs.')
+                    ->autosize()
+                    ->required(),
+                Textarea::make('phase_2_generator')
+                    ->helperText('Typst source for the phase 2 PDFs.')
+                    ->autosize()
+                    ->required(),
+            ]);
+    }
+}

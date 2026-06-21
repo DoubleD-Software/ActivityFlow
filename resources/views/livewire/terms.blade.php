@@ -6,6 +6,7 @@ use App\Models\ActivityField;
 use App\Models\Voter;
 use App\Models\VoterActivityField;
 use App\Models\VoterPriority;
+use App\Settings\ContentSettings;
 use App\Settings\GeneralSettings;
 use Illuminate\Support\Facades\DB;
 use function Livewire\Volt\{mount, state};
@@ -21,7 +22,7 @@ $answerCount = $activities->filter(fn($a) => $a->fields->isNotEmpty())->count();
 $priorityCount = app(GeneralSettings::class)->priority_count;
 
 state([
-    'generalTerms' => app(GeneralSettings::class)->general_terms,
+    'generalTerms' => app(ContentSettings::class)->general_terms,
     'activities' => $activities,
     'accepted_terms' => false,
 ]);

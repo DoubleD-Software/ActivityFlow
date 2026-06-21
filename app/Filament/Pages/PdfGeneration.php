@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Enums\PhaseEnum;
 use App\Models\Voter;
 use App\Settings\BankSettings;
+use App\Settings\ContentSettings;
 use App\Settings\GeneralSettings;
 use App\Settings\RepresentativeSettings;
 use Filament\Pages\Page;
@@ -22,15 +23,15 @@ class PdfGeneration extends Page
 
     public function getPhase1Template(): string
     {
-        /** @var GeneralSettings $settings */
-        $settings = app(GeneralSettings::class);
+        /** @var ContentSettings $settings */
+        $settings = app(ContentSettings::class);
         return $settings->phase_1_generator ?? '';
     }
 
     public function getPhase2Template(): string
     {
-        /** @var GeneralSettings $settings */
-        $settings = app(GeneralSettings::class);
+        /** @var ContentSettings $settings */
+        $settings = app(ContentSettings::class);
         return $settings->phase_2_generator ?? '';
     }
 

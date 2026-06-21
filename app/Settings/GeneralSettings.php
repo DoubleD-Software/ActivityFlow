@@ -10,7 +10,6 @@ use Spatie\LaravelSettings\Settings;
 class GeneralSettings extends Settings
 {
     public string $event_name;
-    public string $general_terms;
     public LocaleEnum $locale = LocaleEnum::EN;
     public PhaseEnum $phase = PhaseEnum::Idle;
     public int $priority_count = 2;
@@ -22,8 +21,6 @@ class GeneralSettings extends Settings
     public string $code_pattern = '[ACDEFGHJKLMNPQRSTUVWXYZ]{3}[2345679]{3}';
     public Carbon $phase_1_end;
     public Carbon $phase_2_end;
-    public string $phase_1_generator;
-    public string $phase_2_generator;
 
     public static function group(): string
     {

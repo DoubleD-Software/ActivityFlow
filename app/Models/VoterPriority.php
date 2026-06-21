@@ -47,7 +47,7 @@ class VoterPriority extends Model
         return $this->calculateActivityPrice();
     }
 
-    protected function calculateActivityPrice(): float
+    public function calculateActivityPrice(): float
     {
         $basePrice = (float) ($this->activity->base_price ?? 0);
         $fields = $this->fields()->with('field.options')->get();

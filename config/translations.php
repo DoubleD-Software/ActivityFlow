@@ -93,9 +93,9 @@ return [
         ],
         'common.event_price' => [
             'group' => 'Common',
-            'description' => 'Event-wide phase 1 payment amount. Supports :price and :suffix.',
-            'DE' => 'Preis für die gesamte Veranstaltung: :price :suffix',
-            'EN' => 'Price for the whole event: :price :suffix',
+            'description' => 'Label for the event-wide phase 1 payment amount.',
+            'DE' => 'Preis des Events',
+            'EN' => 'Price of the event',
         ],
         'selection.activities_heading' => [
             'group' => 'Selection',

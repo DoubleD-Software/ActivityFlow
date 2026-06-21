@@ -47,11 +47,6 @@ mount(function () {
                 <p class="mb-1">
                     {{ Translations::get('view.phase1_after_vote', ['date' => app(GeneralSettings::class)->phase_1_end->format('d.m.Y')]) }}
                 </p>
-                @if($phase_1_price > 0)
-                    <p class="mb-1 font-semibold">
-                        {{ Translations::get('common.event_price', ['price' => number_format($phase_1_price), 'suffix' => $price_suffix]) }}
-                    </p>
-                @endif
                 <p>
                     @php($parts = explode(':email_link', Translations::get('view.change_selection_contact', ['email_link' => ':email_link'])))
                     {{ $parts[0] ?? '' }}<a href="mailto:{{ app(RepresentativeSettings::class)->email }}" class="underline">{{ app(RepresentativeSettings::class)->email }}</a>{{ $parts[1] ?? '' }}
@@ -63,11 +58,14 @@ mount(function () {
                 <p class="mb-1">
                     {{ Translations::get('view.voted_waiting') }}
                 </p>
-                @if($phase_1_price > 0)
-                    <p class="font-semibold">
-                        {{ Translations::get('common.event_price', ['price' => number_format($phase_1_price), 'suffix' => $price_suffix]) }}
-                    </p>
-                @endif
+            </x-card>
+        @endif
+        @if($phase_1_price > 0)
+            <x-card shadow class="mt-3">
+                <div class="flex flex-row items-center justify-between text-lg font-semibold">
+                    <p>{{ Translations::get('common.event_price') }}</p>
+                    <p class="whitespace-nowrap">{{ number_format($phase_1_price) }} {{ $price_suffix }}</p>
+                </div>
             </x-card>
         @endif
         <x-menu-separator/>

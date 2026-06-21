@@ -75,13 +75,15 @@ mount(function () {
         <p>
             {{ Translations::get('selection.logged_in', ['code' => $code]) }}
         </p>
-        @if($phase_1_price > 0)
-            <x-menu-separator/>
-            <p class="font-semibold">
-                {{ Translations::get('common.event_price', ['price' => number_format($phase_1_price), 'suffix' => $price_suffix]) }}
-            </p>
-        @endif
     </x-card>
+    @if($phase_1_price > 0)
+        <x-card shadow class="mt-3">
+            <div class="flex flex-row justify-between text-lg font-semibold">
+                <p>{{ Translations::get('common.event_price') }}</p>
+                <p>{{ number_format($phase_1_price) }} {{ $price_suffix }}</p>
+            </div>
+        </x-card>
+    @endif
     @if($show_activity_overview)
         <x-menu-separator/>
         <p class="text-xl font-bold mb-3">{{ Translations::get('selection.activities_heading') }}</p>

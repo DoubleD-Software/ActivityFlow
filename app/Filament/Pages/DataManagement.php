@@ -182,7 +182,7 @@ class DataManagement extends Page
         return Action::make('resetFallbackDistributions')
             ->label('Reset fallback distributions')
             ->icon('heroicon-m-arrow-uturn-left')
-            ->color('warning')
+            ->color('danger')
             ->size(Size::Large)
             ->requiresConfirmation()
             ->modalHeading('Reset fallback distributions?')

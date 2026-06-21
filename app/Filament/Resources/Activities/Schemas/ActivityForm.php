@@ -30,8 +30,9 @@ class ActivityForm
                     ->suffix($priceSuffix),
                 TextInput::make('operating_cost')
                     ->numeric()
-                    ->hint('The price for the entire activity, is used to calculate the financial overview of this event.')
                     ->suffix($priceSuffix),
+                TextInput::make('max_participants')
+                    ->numeric(),
                 Textarea::make('description')
                     ->autosize(),
                 Textarea::make('template_description')
@@ -45,8 +46,6 @@ class ActivityForm
                     ->directory('activities')
                     ->acceptedFileTypes(['application/pdf'])
                     ->nullable(),
-                TextInput::make('max_participants')
-                    ->numeric(),
                 Repeater::make('fields')
                     ->relationship()
                     ->schema([

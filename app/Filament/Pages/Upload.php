@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\PhaseEnum;
+use App\Models\Activity;
 use App\Models\Voter;
 use App\Settings\GeneralSettings;
 use Carbon\Carbon;
@@ -15,6 +16,53 @@ class Upload extends Page
     protected static string|null|\BackedEnum $navigationIcon = Heroicon::OutlinedArrowUpTray;
     protected static string|null|\UnitEnum $navigationGroup = 'Management';
     protected string $view = 'filament.pages.upload';
+
+    public function importActivities(array $rows): array
+    {
+        $created = 0;
+        $updated = 0;
+        $skipped = 0;
+
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                $skipped++;
+                continue;
+            }
+
+            $name = trim((string) ($row['name'] ?? ''));
+            if ($name === '') {
+                $skipped++;
+                continue;
+            }
+
+            $attributes = [
+                'base_price' => $this->parseNullableFloat($row['base_price'] ?? null),
+                'operating_cost' => $this->parseNullableFloat($row['operating_cost'] ?? null),
+                'description' => $this->parseNullableString($row['description'] ?? null),
+                'template_description' => $this->parseNullableString($row['template_description'] ?? null),
+                'terms' => $this->parseNullableString($row['terms'] ?? null),
+                'template_terms' => $this->parseNullableString($row['template_terms'] ?? null),
+                'max_participants' => $this->parseNullableInteger($row['max_participants'] ?? null),
+            ];
+
+            $activity = Activity::query()->where('name', $name)->first();
+
+            if ($activity) {
+                $activity->update($attributes);
+                $updated++;
+            } else {
+                Activity::query()->create(['name' => $name] + $attributes);
+                $created++;
+            }
+        }
+
+        return [
+            'status' => 'ok',
+            'created' => $created,
+            'updated' => $updated,
+            'skipped' => $skipped,
+        ];
+    }
 
     public function checkCodes(array $codes): array
     {
@@ -64,6 +112,40 @@ class Upload extends Page
             'missingOnServer' => $missingOnServer,
             'extraOnServer' => $extraOnServer,
         ];
+    }
+
+    protected function parseNullableString(mixed $value): ?string
+    {
+        if (is_null($value)) {
+            return null;
+        }
+
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
+    }
+
+    protected function parseNullableFloat(mixed $value): ?float
+    {
+        $value = $this->parseNullableString($value);
+        if (is_null($value)) {
+            return null;
+        }
+
+        $value = str_replace(' ', '', $value);
+        if (str_contains($value, ',') && str_contains($value, '.')) {
+            $value = str_replace('.', '', $value);
+        }
+        $value = str_replace(',', '.', $value);
+
+        return is_numeric($value) ? (float) $value : null;
+    }
+
+    protected function parseNullableInteger(mixed $value): ?int
+    {
+        $value = $this->parseNullableFloat($value);
+
+        return is_null($value) ? null : (int) $value;
     }
 
     protected function parseBankAmount(mixed $value): ?float

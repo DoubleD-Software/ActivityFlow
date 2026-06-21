@@ -2,6 +2,16 @@ import * as XLSX from 'xlsx';
 import { buildRegex, buildRegexBody, generateCode } from './code-pattern';
 
 const STORAGE_KEY = 'votersExport';
+const ACTIVITY_COLUMNS = [
+    { key: 'name', label: 'Name' },
+    { key: 'base_price', label: 'Base price' },
+    { key: 'operating_cost', label: 'Operating cost' },
+    { key: 'max_participants', label: 'Max participants' },
+    { key: 'description', label: 'Description' },
+    { key: 'terms', label: 'Terms' },
+    { key: 'template_description', label: 'Template description' },
+    { key: 'template_terms', label: 'Template terms' },
+];
 
 function parseExcel(buffer) {
     const workbook = XLSX.read(buffer, { type: 'array' });
@@ -43,6 +53,42 @@ function autoFitCols(aoa, min = 8, max = 60) {
         const w = Math.max(0, ...aoa.map(r => (r?.[i] ?? '').toString().length));
         return { wch: Math.min(max, Math.max(min, w + 2)) };
     });
+}
+
+function parseActivityExcel(buffer) {
+    const workbook = XLSX.read(buffer, { type: 'array' });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const data = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false });
+    const rows = [];
+    let skipped = 0;
+
+    for (let i = 1; i < data.length; i++) {
+        const row = data[i] ?? [];
+        const hasAnyValue = ACTIVITY_COLUMNS.some((_, index) => {
+            const value = row[index];
+            return value !== null && value !== undefined && String(value).trim() !== '';
+        });
+
+        if (!hasAnyValue) {
+            continue;
+        }
+
+        const activity = {};
+        ACTIVITY_COLUMNS.forEach((column, index) => {
+            activity[column.key] = row[index] === undefined || row[index] === null
+                ? ''
+                : String(row[index]).trim();
+        });
+
+        if (!activity.name) {
+            skipped++;
+            continue;
+        }
+
+        rows.push(activity);
+    }
+
+    return { rows, skipped };
 }
 
 function parseBankAmountValue(value) {
@@ -119,6 +165,13 @@ window.uploadManager = function ($wire, options = {}) {
         bankImportDuplicates: [],
         bankImportMismatches: [],
 
+        activityImportRows: [],
+        activityImportCount: 0,
+        activityImportSkipped: 0,
+        activityImportStatus: '',
+        activityImportError: '',
+        activityImportImporting: false,
+
         async init() {
             const raw = window.localStorage.getItem(STORAGE_KEY);
             if (raw) {
@@ -160,6 +213,74 @@ window.uploadManager = function ($wire, options = {}) {
             }));
 
             this.done = false;
+        },
+
+        async loadActivityImportFile(e) {
+            const file = e.target.files?.[0];
+            if (!file) return;
+
+            this.activityImportStatus = '';
+            this.activityImportError = '';
+            this.activityImportRows = [];
+            this.activityImportCount = 0;
+            this.activityImportSkipped = 0;
+
+            try {
+                const buffer = await file.arrayBuffer();
+                const { rows, skipped } = parseActivityExcel(buffer);
+                this.activityImportRows = rows;
+                this.activityImportCount = rows.length;
+                this.activityImportSkipped = skipped;
+                if (!rows.length) {
+                    this.activityImportError = 'No valid activities found. The first column must contain the activity name.';
+                }
+            } catch (error) {
+                this.activityImportError = `Could not read file: ${error?.message ?? error}`;
+            }
+        },
+
+        async importActivities() {
+            if (!this.activityImportRows.length) return;
+
+            this.activityImportImporting = true;
+            this.activityImportStatus = '';
+            this.activityImportError = '';
+
+            try {
+                const res = await $wire.importActivities(this.activityImportRows);
+                if (res.status !== 'ok') {
+                    this.activityImportError = 'Import failed.';
+                    return;
+                }
+
+                this.activityImportStatus = `${res.created ?? 0} added, ${res.updated ?? 0} updated, ${res.skipped ?? 0} skipped.`;
+            } catch (error) {
+                this.activityImportError = `Import failed: ${error?.message ?? error}`;
+            } finally {
+                this.activityImportImporting = false;
+            }
+        },
+
+        downloadActivityImportTemplate() {
+            const data = [
+                ACTIVITY_COLUMNS.map(column => column.label),
+                [
+                    'Example activity',
+                    '20',
+                    '12',
+                    '30',
+                    'Description shown during voting',
+                    'Terms shown before submitting',
+                    'Description used in phase 2 PDF',
+                    'Terms used in phase 2 PDF',
+                ],
+            ];
+
+            const worksheet = XLSX.utils.aoa_to_sheet(data);
+            worksheet['!cols'] = autoFitCols(data);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Activities');
+            XLSX.writeFile(workbook, 'activity_import_template.xlsx');
         },
 
         async upload() {

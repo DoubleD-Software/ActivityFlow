@@ -3,8 +3,12 @@
         <section class="space-y-4 border-b pb-4">
             <h2 class="font-bold text-xl">Code generation</h2>
             <p class="text-sm">
-                Code pattern:
+                Current code pattern:
                 <span class="font-mono">{{ app(\App\Settings\GeneralSettings::class)->code_pattern }}</span>
+            </p>
+            <p class="text-sm">
+                Upload a file that contains two columns: name and class.<br>You will then receive a mapping file which contains
+                the only mapping between the voter's code and the name.<br>Upload it to the load mappings section on other devices.
             </p>
             <p class="text-sm text-danger-600" x-show="!codePatternValid" x-text="codePatternError"></p>
             <input
@@ -29,17 +33,25 @@
         </section>
         <section class="space-y-4 border-b pb-4">
             <h2 class="font-bold text-xl">Load mappings</h2>
+            <p class="text-sm">
+                Upload the mappings file generated from the generator above. Verify integrity if needed.<br>
+                When deleting users here, keep the row in the mapping file and add a deletion note in the 4th column.<br>
+                Loading this mapping will then show the note.
+            </p>
             <input
                 type="file"
                 accept=".xlsx,.xls,.csv"
                 @change="loadExportFile"
                 class="fi-input cursor-pointer"
             />
-            <p class="mt-2">
+            <p class="mt-2" x-show="localCount === 0">
+                No voters loaded.
+            </p>
+            <p class="mt-2" x-show="localCount > 0">
                 <strong>Locally stored voters:</strong>
                 <span x-text="localCount"></span>
             </p>
-            <div class="flex gap-3 mt-2">
+            <div class="flex gap-3 mt-2" x-show="localCount > 0">
                 <button
                     type="button"
                     class="fi-btn fi-btn-primary"
@@ -51,7 +63,6 @@
                     type="button"
                     class="fi-btn fi-btn-secondary"
                     @click="downloadCurrentMappings"
-                    x-show="localCount > 0"
                 >
                     Download current mappings
                 </button>
@@ -87,15 +98,20 @@
                 </template>
             </div>
         </section>
-        <section class="space-y-4">
+        <section class="space-y-4 border-b pb-4">
             <h2 class="font-bold text-xl">Import bank export</h2>
+            <p class="text-sm">
+                Upload an exported bank statement to check for payment.<br>It will automatically extract the payment reference,
+                the amount, and the time of transaction regardless of order.<br>If, however, issues arise and problems occur
+                while reading the data, consider deleting all other rows.
+            </p>
             <input
                 type="file"
                 accept=".csv,.txt"
                 @change="loadBankExport"
                 class="fi-input cursor-pointer"
             />
-            <p class="mt-2">
+            <p class="mt-2" x-show="bankImportCount > 0">
                 <strong>Loaded rows:</strong>
                 <span x-text="bankImportCount"></span>
             </p>
@@ -131,6 +147,44 @@
                     </div>
                 </template>
             </div>
+        </section>
+        <section class="space-y-4">
+            <h2 class="font-bold text-xl">Import activities</h2>
+            <p class="text-sm">
+                Columns, in order: name, base price, operating cost, max participants, description, terms,
+                template description, template terms.<br>
+                Existing activities are updated by name. Fields and info files are not imported.
+            </p>
+            <div class="flex flex-wrap gap-3">
+                <input
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    @change="loadActivityImportFile"
+                    class="fi-input cursor-pointer"
+                />
+                <button
+                    type="button"
+                    class="fi-btn fi-btn-secondary"
+                    @click="downloadActivityImportTemplate"
+                >
+                    Download template
+                </button>
+            </div>
+            <div x-show="activityImportCount || activityImportSkipped" class="space-y-1">
+                <p><strong>Valid rows:</strong> <span x-text="activityImportCount"></span></p>
+                <p><strong>Skipped rows:</strong> <span x-text="activityImportSkipped"></span></p>
+            </div>
+            <button
+                type="button"
+                class="fi-btn fi-btn-primary"
+                @click="importActivities"
+                x-show="activityImportCount > 0 && !activityImportImporting"
+            >
+                Add/update activities
+            </button>
+            <p x-show="activityImportImporting" class="text-warning-600">Importing activities...</p>
+            <p x-show="activityImportStatus" class="text-success-600" x-text="activityImportStatus"></p>
+            <p x-show="activityImportError" class="text-danger-600" x-text="activityImportError"></p>
         </section>
     </div>
 </x-filament::page>

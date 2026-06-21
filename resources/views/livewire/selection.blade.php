@@ -5,10 +5,12 @@ use App\Settings\GeneralSettings;
 use App\Support\Translations;
 use function Livewire\Volt\{mount, state};
 
+$priorityCount = app(GeneralSettings::class)->priority_count;
+
 state([
     'activities' => Activity::all(),
-    'priorities' => [],
-    'priority_amount' => app(GeneralSettings::class)->priority_count - 1,
+    'priorities' => array_fill(0, $priorityCount, null),
+    'priority_amount' => $priorityCount - 1,
     'show_activity_overview' => app(GeneralSettings::class)->show_activity_overview,
     'searchable_priority_selects' => app(GeneralSettings::class)->searchable_priority_selects,
     'price_suffix' => app(GeneralSettings::class)->price_suffix,

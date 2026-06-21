@@ -45,6 +45,8 @@ class General extends SettingsPage
                     ->required(),
                 Toggle::make('show_activity_overview')
                     ->label('Show activity overview before priority selection.'),
+                Toggle::make('searchable_priority_selects')
+                    ->label('Use searchable priority selects.'),
                 TextInput::make('code_pattern')
                     ->label('Code pattern')
                     ->helperText('Pattern like [ACDEFGHJKLMNPQRSTUVWXYZ]{3}[2345679]{3}.')

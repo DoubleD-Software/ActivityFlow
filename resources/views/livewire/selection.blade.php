@@ -9,6 +9,7 @@ state([
     'priorities' => [],
     'priority_amount' => app(GeneralSettings::class)->priority_count - 1,
     'show_activity_overview' => app(GeneralSettings::class)->show_activity_overview,
+    'searchable_priority_selects' => app(GeneralSettings::class)->searchable_priority_selects,
     'code' => session('code'),
 ]);
 
@@ -103,15 +104,30 @@ mount(function () {
     <p class="text-xl font-bold mb-4">Prioritäten</p>
     <x-form wire:submit="save">
         @foreach(range(0, $this->priority_amount) as $i)
-            <x-select
-                :options="$activities"
-                placeholder="Wähle eine Aktivität"
-                label="Priorität {{ $i + 1 }}"
-                option-value="id"
-                option-label="name"
-                wire:model="priorities.{{ $i }}"
-                wire:change="clearAnswerError({{ $i }})"
-            />
+            @if($searchable_priority_selects)
+                <x-choices-offline
+                    :options="$activities"
+                    placeholder="Wähle eine Aktivität"
+                    label="Priorität {{ $i + 1 }}"
+                    option-value="id"
+                    option-label="name"
+                    wire:model="priorities.{{ $i }}"
+                    @change-selection="$wire.clearAnswerError({{ $i }})"
+                    searchable
+                    single
+                    no-result-text="Keine Aktivitäten gefunden."
+                />
+            @else
+                <x-select
+                    :options="$activities"
+                    placeholder="Wähle eine Aktivität"
+                    label="Priorität {{ $i + 1 }}"
+                    option-value="id"
+                    option-label="name"
+                    wire:model="priorities.{{ $i }}"
+                    wire:change="clearAnswerError({{ $i }})"
+                />
+            @endif
         @endforeach
         <x-slot:actions>
             <x-button icon="o-arrow-right" label="Weiter" class="btn-primary" type="submit" spinner="save"/>

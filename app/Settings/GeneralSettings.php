@@ -15,6 +15,7 @@ class GeneralSettings extends Settings
     public PhaseEnum $phase = PhaseEnum::Idle;
     public int $priority_count = 2;
     public bool $show_activity_overview = true;
+    public bool $searchable_priority_selects = false;
     public string $code_pattern = '[ACDEFGHJKLMNPQRSTUVWXYZ]{3}[2345679]{3}';
     public Carbon $phase_1_end;
     public Carbon $phase_2_end;

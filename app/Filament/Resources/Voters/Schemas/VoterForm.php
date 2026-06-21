@@ -59,6 +59,8 @@ class VoterForm
                     ->label('Priorities')
                     ->relationship('priorities')
                     ->orderColumn('priority')
+                    ->mutateRelationshipDataBeforeCreateUsing(fn (array $data): array => self::normalizePriorityOrder($data))
+                    ->mutateRelationshipDataBeforeSaveUsing(fn (array $data): array => self::normalizePriorityOrder($data))
                     ->defaultItems(0)
                     ->collapsed(true)
                     ->live()
@@ -263,6 +265,15 @@ class VoterForm
         $optionId = (int) $field->default_value;
 
         return $field->options->contains('id', $optionId) ? (string) $optionId : null;
+    }
+
+    protected static function normalizePriorityOrder(array $data): array
+    {
+        if (isset($data['priority'])) {
+            $data['priority'] = max(0, (int) $data['priority'] - 1);
+        }
+
+        return $data;
     }
 
     protected static function formatOptionLabel(string $label, float $modifier): string

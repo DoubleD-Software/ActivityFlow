@@ -71,6 +71,8 @@ mount(function () {
 ?>
 
 <div>
+    <x-flow-progress step="selection" />
+
     <x-card class="border-primary border" shadow>
         <p>
             {{ Translations::get('selection.logged_in', ['code' => $code]) }}

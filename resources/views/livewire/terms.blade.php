@@ -26,6 +26,7 @@ state([
     'generalTerms' => app(ContentSettings::class)->general_terms,
     'activities' => $activities,
     'accepted_terms' => false,
+    'has_questions' => $answerCount > 0,
 ]);
 
 $save = function () use ($answerCount, $answers, $priorityIds) {
@@ -113,6 +114,8 @@ $back = function () use ($answerCount) {
 ?>
 
 <div>
+    <x-flow-progress step="terms" :has-questions="$has_questions" />
+
     <p class="text-xl mb-2 font-bold">{{ Translations::get('terms.heading') }}</p>
     <p class="mb-6 whitespace-pre-line">{{ $generalTerms }}</p>
     @if($activities->isNotEmpty())

@@ -92,6 +92,8 @@ $back = function () {
 ?>
 
 <div>
+    <x-flow-progress step="questions" has-questions />
+
     <p class="text-xl font-bold mb-4">{{ Translations::get('fields.heading') }}</p>
     <x-form wire:submit="save" class="flex flex-col gap-1">
         @foreach($activities as $activity)

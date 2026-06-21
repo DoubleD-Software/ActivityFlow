@@ -13,6 +13,7 @@ state([
     'price_suffix' => app(GeneralSettings::class)->price_suffix,
     'phase_1_price' => app(GeneralSettings::class)->phase_1_price,
     'just_voted' => false,
+    'had_questions' => false,
 ]);
 
 mount(function () {
@@ -33,11 +34,16 @@ mount(function () {
     }
     $this->voter = $voter;
     $this->just_voted = (bool) session()->pull('just_voted', false);
+    $this->had_questions = !empty(session('activity_answers', []));
 });
 
 ?>
 
 <div>
+    @if($just_voted)
+        <x-flow-progress step="done" :has-questions="$had_questions" />
+    @endif
+
     @if(app(GeneralSettings::class)->phase == PhaseEnum::Idle)
         <p class="text-center text-xl">{{ Translations::get('login.idle') }}</p>
     @endif
@@ -85,11 +91,11 @@ mount(function () {
                         <x-menu-separator/>
                         <p>{{ $priority->activity->description }}</p>
                     @endif
-                    @if($activity->info_file)
+                    @if($priority->activity->info_file)
                         <x-menu-separator/>
                         <div class="flex flex-row items-center gap-1">
                             <x-icon name="o-arrow-top-right-on-square" />
-                            <a target="_blank" class="underline text-sm" href="/storage/{{ $activity->info_file }}">{{ Translations::get('selection.info_file') }}</a>
+                            <a target="_blank" class="underline text-sm" href="/storage/{{ $priority->activity->info_file }}">{{ Translations::get('selection.info_file') }}</a>
                         </div>
                     @endif
                 </x-card>

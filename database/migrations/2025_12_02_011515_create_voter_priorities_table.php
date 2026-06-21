@@ -16,6 +16,7 @@ return new class extends Migration
             $table->foreignId('voter_id')->constrained('voters')->onDelete('cascade');
             $table->foreignId('activity_id')->constrained('activities')->onDelete('cascade');
             $table->integer('priority')->default(0);
+            $table->boolean('fallback')->default(false);
             $table->timestamps();
         });
 

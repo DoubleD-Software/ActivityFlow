@@ -6,6 +6,7 @@ use App\Enums\ActivityFieldType;
 use App\Models\Activity;
 use App\Models\ActivityField;
 use App\Models\VoterPriority;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -115,6 +116,9 @@ class VoterForm
                             ->afterStateUpdated(function ($state, callable $set) {
                                 $set('fields', VoterForm::buildFieldStatesForActivity($state));
                             }),
+                        Checkbox::make('fallback')
+                            ->label('Fallback')
+                            ->default(false),
                         Repeater::make('fields')
                             ->label('Questions')
                             ->relationship('fields')

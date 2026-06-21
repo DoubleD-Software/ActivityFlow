@@ -51,6 +51,9 @@ class DataManagement extends Page
                             SchemaActions::make([$this->resetAllDistributionsAction()])
                                 ->fullWidth()
                                 ->alignment(Alignment::Center),
+                            SchemaActions::make([$this->resetFallbackDistributionsAction()])
+                                ->fullWidth()
+                                ->alignment(Alignment::Center),
                             SchemaActions::make([$this->resetAllVotesAction()])
                                 ->fullWidth()
                                 ->alignment(Alignment::Center),
@@ -167,10 +170,40 @@ class DataManagement extends Page
                             ->whereNull('voted_at');
                     })
                     ->delete();
-                // TODO consider deleting the priorities added as fallbacks to voters that vote but didn't get any of their choices
-                // to basically go back to the way it was before distribution, but that would require a central amount of priorities
-                // which will be added sometime in the future
+                DB::table('voter_priorities')
+                    ->where('fallback', true)
+                    ->delete();
                 Notification::make()->title('All distributions reset')->success()->send();
+            });
+    }
+
+    protected function resetFallbackDistributionsAction(): Action
+    {
+        return Action::make('resetFallbackDistributions')
+            ->label('Reset fallback distributions')
+            ->icon('heroicon-m-arrow-uturn-left')
+            ->color('warning')
+            ->size(Size::Large)
+            ->requiresConfirmation()
+            ->modalHeading('Reset fallback distributions?')
+            ->modalDescription('This will clear final assignments that use generated fallback priorities and delete those fallback priorities. Regular voted priorities stay unchanged.')
+            ->modalSubmitActionLabel('Yes, reset fallback distributions')
+            ->action(function (): void {
+                DB::transaction(function (): void {
+                    DB::table('voters')
+                        ->whereIn('priority_id', function ($query) {
+                            $query->select('id')
+                                ->from('voter_priorities')
+                                ->where('fallback', true);
+                        })
+                        ->update(['priority_id' => null]);
+
+                    DB::table('voter_priorities')
+                        ->where('fallback', true)
+                        ->delete();
+                });
+
+                Notification::make()->title('Fallback distributions reset')->success()->send();
             });
     }
 
@@ -421,6 +454,7 @@ class DataManagement extends Page
         }
 
         $nextPriority = 0;
+
         if (!empty($current)) {
             $last = end($current);
             $lastPriority = (int) ($last['priority'] ?? count($current) - 1);
@@ -431,9 +465,11 @@ class DataManagement extends Page
             'voter_id' => $voterId,
             'activity_id' => $fallbackActivityId,
             'priority' => $nextPriority,
+            'fallback' => true,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
         if (!empty($fallbackFieldDefaults)) {
             $this->createFallbackFieldDefaults($newId, $fallbackFieldDefaults);
         }
@@ -442,6 +478,7 @@ class DataManagement extends Page
             'id' => $newId,
             'activity_id' => $fallbackActivityId,
             'priority' => $nextPriority,
+            'fallback' => true,
         ];
 
         return $newId;

@@ -11,6 +11,11 @@ class VoterPriority extends Model
         'voter_id',
         'activity_id',
         'priority',
+        'fallback',
+    ];
+
+    protected $casts = [
+        'fallback' => 'bool',
     ];
 
     public function voter()

@@ -26,6 +26,8 @@ class General extends SettingsPage
 
     public function form(Schema $schema): Schema
     {
+        $priceSuffix = app(GeneralSettings::class)->price_suffix;
+
         return $schema
             ->components([
                 TextInput::make('event_name')
@@ -52,6 +54,12 @@ class General extends SettingsPage
                 TextInput::make('price_suffix')
                     ->label('Price suffix')
                     ->maxLength(16)
+                    ->required(),
+                TextInput::make('phase_1_price')
+                    ->label('Global phase 1 price')
+                    ->numeric()
+                    ->minValue(0)
+                    ->suffix($priceSuffix)
                     ->required(),
                 TextInput::make('code_pattern')
                     ->label('Code pattern')

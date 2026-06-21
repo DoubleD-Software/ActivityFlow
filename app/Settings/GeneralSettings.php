@@ -18,6 +18,7 @@ class GeneralSettings extends Settings
     public bool $searchable_priority_selects = false;
     public bool $require_privacy_policy_acceptance = false;
     public string $price_suffix = '€';
+    public float $phase_1_price = 0.0;
     public string $code_pattern = '[ACDEFGHJKLMNPQRSTUVWXYZ]{3}[2345679]{3}';
     public Carbon $phase_1_end;
     public Carbon $phase_2_end;

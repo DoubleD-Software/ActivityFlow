@@ -2,11 +2,13 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\PhaseEnum;
 use App\Models\Voter;
+use App\Settings\GeneralSettings;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\DB;
 
 class Upload extends Page
 {
@@ -123,6 +125,9 @@ class Upload extends Page
 
     public function verifyBankPayments(array $rows): array
     {
+        $settings = app(GeneralSettings::class);
+        $usesPhase1Price = in_array($settings->phase, [PhaseEnum::Phase1, PhaseEnum::Tallying], true);
+
         $cleanRows = collect($rows)
             ->filter(fn ($row) => is_array($row))
             ->map(function ($row) {
@@ -202,8 +207,10 @@ class Upload extends Page
             foreach ($validCodes as $code) {
                 $voter = $voters->get($code);
                 $expected = null;
-                if ($voter?->finalPriority) {
-                    $expected = (float) $voter->finalPriority->calculatePrice();
+                if ($usesPhase1Price) {
+                    $expected = (float) $settings->phase_1_price;
+                } elseif ($voter?->finalPriority) {
+                    $expected = (float) $voter->finalPriority->calculatePrice(PhaseEnum::Phase2);
                 }
                 if ($expected === null) {
                     $hasMissingExpected = true;

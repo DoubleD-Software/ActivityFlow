@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\ActivityFieldType;
+use App\Enums\PhaseEnum;
+use App\Settings\GeneralSettings;
 use Illuminate\Database\Eloquent\Model;
 
 class VoterPriority extends Model
@@ -33,7 +35,19 @@ class VoterPriority extends Model
         return $this->hasMany(VoterActivityField::class, 'priority_id');
     }
 
-    public function calculatePrice(): float
+    public function calculatePrice(?PhaseEnum $phase = null): float
+    {
+        $settings = app(GeneralSettings::class);
+        $phase ??= $settings->phase;
+
+        if (in_array($phase, [PhaseEnum::Phase1, PhaseEnum::Tallying], true)) {
+            return (float) $settings->phase_1_price;
+        }
+
+        return $this->calculateActivityPrice();
+    }
+
+    protected function calculateActivityPrice(): float
     {
         $basePrice = (float) ($this->activity->base_price ?? 0);
         $fields = $this->fields()->with('field.options')->get();

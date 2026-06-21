@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\PhaseEnum;
 use App\Models\Voter;
 use App\Settings\BankSettings;
 use App\Settings\GeneralSettings;
@@ -68,6 +69,11 @@ class PdfGeneration extends Page
         return app(GeneralSettings::class)->price_suffix;
     }
 
+    public function getPhase1Price(): float
+    {
+        return (float) app(GeneralSettings::class)->phase_1_price;
+    }
+
     public function getPhase2PdfData(array $codes): array
     {
         $cleanCodes = collect($codes)
@@ -103,7 +109,7 @@ class PdfGeneration extends Page
                     'description' => (string) ($activity->template_description ?? ''),
                     'terms' => (string) ($activity->template_terms ?? ''),
                 ],
-                'price' => $priority->calculatePrice(),
+                'price' => $priority->calculatePrice(PhaseEnum::Phase2),
             ];
         }
 

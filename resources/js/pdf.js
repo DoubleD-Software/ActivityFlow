@@ -101,10 +101,11 @@ window.pdfManager = function ($wire) {
                 : await $wire.getPhase1Template();
             const qrPath = await $wire.getQRPath();
             const phase1End = await $wire.getPhase1End();
-            const phase2End = isPhase2 ? await $wire.getPhase2End() : '';
+            const phase2End = await $wire.getPhase2End();
             const representativeEmail = await $wire.getRepresentativeEmail();
-            const bank = isPhase2 ? await $wire.getBankDetails() : { iban: '', bic: '', account_holder: '' };
-            const priceSuffix = isPhase2 ? await $wire.getPriceSuffix() : '';
+            const bank = await $wire.getBankDetails();
+            const priceSuffix = await $wire.getPriceSuffix();
+            const phase1Price = await $wire.getPhase1Price();
 
             if (!template) {
                 const label = isPhase2 ? 'Phase 2' : 'Phase 1';
@@ -156,7 +157,7 @@ window.pdfManager = function ($wire) {
                 for (const person of targetPeople) {
                     const code = person.code ?? '';
                     const activityInfo = isPhase2 ? phase2Data[code]?.activity ?? {} : {};
-                    const price = isPhase2 ? (phase2Data[code]?.price ?? '') : '';
+                    const price = isPhase2 ? (phase2Data[code]?.price ?? '') : phase1Price;
                     const typstSource = await this.buildTypstSourceForPerson({
                         template,
                         person,
@@ -214,8 +215,9 @@ window.pdfManager = function ($wire) {
             const representativeEmail = await $wire.getRepresentativeEmail();
             const phase1End = await $wire.getPhase1End();
             const phase2End = isPhase1 ? '' : await $wire.getPhase2End();
-            const bank = isPhase1 ? { iban: '', bic: '', account_holder: '' } : await $wire.getBankDetails();
-            const priceSuffix = isPhase1 ? '' : await $wire.getPriceSuffix();
+            const bank = await $wire.getBankDetails();
+            const priceSuffix = await $wire.getPriceSuffix();
+            const phase1Price = await $wire.getPhase1Price();
 
             let activityInfo = { name: '', description: '', terms: '', base_price: null };
             if (!isPhase1) {
@@ -233,7 +235,7 @@ window.pdfManager = function ($wire) {
                 code: 'ABC123',
             };
 
-            const price = !isPhase1 ? (activityInfo.base_price ?? '') : '';
+            const price = isPhase1 ? phase1Price : (activityInfo.base_price ?? '');
             const typstSource = await this.buildTypstSourceForPerson({
                 template,
                 person: example,
@@ -275,7 +277,10 @@ window.pdfManager = function ($wire) {
             const code = person.code ?? '';
             const svg = await QRCode.toString(qrPath + code, { type: 'svg', errorCorrectionLevel: 'M' });
             const barcodeSvg = this.generateBarcodeSvg(code);
-            const payQrSvg = isPhase2 ? await this.generateSepaQrSvg(bank.iban, bank.bic, bank.account_holder, price, code) : '';
+            const hasPaymentPrice = price !== '' && price !== null && price !== undefined;
+            const payQrSvg = hasPaymentPrice
+                ? await this.generateSepaQrSvg(bank.iban, bank.bic, bank.account_holder, price, code)
+                : '';
 
             let typstSource = template
                 .replace(/{{\s*qr\s*}}/g, this.svgToTypstBytes(svg))
@@ -284,17 +289,17 @@ window.pdfManager = function ($wire) {
                 .replace(/{{\s*email\s*}}/g, representativeEmail.toString().trim().replace(/@/g, '\\@') ?? '')
                 .replace(/{{\s*name\s*}}/g, person.name ?? '')
                 .replace(/{{\s*class\s*}}/g, person.class ?? '')
-                .replace(/{{\s*code\s*}}/g, code);
+                .replace(/{{\s*code\s*}}/g, code)
+                .replace(/{{\s*iban\s*}}/g, bank.iban ?? '')
+                .replace(/{{\s*bic\s*}}/g, bank.bic ?? '')
+                .replace(/{{\s*account_holder\s*}}/g, bank.account_holder ?? '')
+                .replace(/{{\s*price\s*}}/g, hasPaymentPrice ? String(price) : '')
+                .replace(/{{\s*price_suffix\s*}}/g, priceSuffix ?? '')
+                .replace(/{{\s*pay_qr\s*}}/g, payQrSvg ? this.svgToTypstBytes(payQrSvg) : '');
             if (isPhase2) {
                 typstSource = typstSource
-                    .replace(/{{\s*iban\s*}}/g, bank.iban ?? '')
-                    .replace(/{{\s*bic\s*}}/g, bank.bic ?? '')
-                    .replace(/{{\s*account_holder\s*}}/g, bank.account_holder ?? '')
                     .replace(/{{\s*description\s*}}/g, activityInfo.description ?? '')
-                    .replace(/{{\s*terms\s*}}/g, activityInfo.terms ?? '')
-                    .replace(/{{\s*price\s*}}/g, price !== '' ? String(price) : '')
-                    .replace(/{{\s*price_suffix\s*}}/g, priceSuffix ?? '')
-                    .replace(/{{\s*pay_qr\s*}}/g, this.svgToTypstBytes(payQrSvg));
+                    .replace(/{{\s*terms\s*}}/g, activityInfo.terms ?? '');
             }
 
             return typstSource;

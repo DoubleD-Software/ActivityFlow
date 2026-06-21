@@ -11,6 +11,7 @@ return new class extends SettingsMigration
         $this->migrator->add('general.general_terms', 'These are the general terms.');
         $this->migrator->add('general.locale', 'DE');
         $this->migrator->add('general.phase', 'Idle');
+        $this->migrator->add('general.show_activity_overview', true);
         $this->migrator->add('general.phase_1_end', Carbon::now()->addWeeks(2));
         $this->migrator->add('general.phase_2_end', Carbon::now()->addWeeks(4));
         $this->migrator->add('general.phase_1_generator', 'PDF Generator for Phase 1');

@@ -12,6 +12,7 @@ use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Pages\SettingsPage;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -42,6 +43,8 @@ class General extends SettingsPage
                     ->numeric()
                     ->minValue(1)
                     ->required(),
+                Toggle::make('show_activity_overview')
+                    ->label('Show activity overview before priority selection.'),
                 TextInput::make('code_pattern')
                     ->label('Code pattern')
                     ->helperText('Pattern like [ACDEFGHJKLMNPQRSTUVWXYZ]{3}[2345679]{3}.')

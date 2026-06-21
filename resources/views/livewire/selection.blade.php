@@ -8,6 +8,7 @@ state([
     'activities' => Activity::all(),
     'priorities' => [],
     'priority_amount' => app(GeneralSettings::class)->priority_count - 1,
+    'show_activity_overview' => app(GeneralSettings::class)->show_activity_overview,
     'code' => session('code'),
 ]);
 
@@ -71,31 +72,33 @@ mount(function () {
             Sie haben sich erfolgreich mit dem Code <strong>{{ $code }}</strong> angemeldet.
         </p>
     </x-card>
-    <x-menu-separator/>
-    <p class="text-xl font-bold mb-3">Aktivitäten</p>
-    <div class="flex flex-col gap-3">
-        @foreach($activities as $activity)
-            <x-card shadow>
-                <div class="flex flex-row justify-between text-lg font-semibold">
-                    <p>{{ $activity->name }}</p>
-                    <p>
-                        ≈ {{ number_format($activity->base_price) }} €
-                    </p>
-                </div>
-                @if($activity->description)
-                    <x-menu-separator/>
-                    <p>{{ $activity->description }}</p>
-                @endif
-                @if($activity->info_file)
-                    <x-menu-separator/>
-                    <div class="flex flex-row items-center gap-1">
-                        <x-icon name="o-arrow-top-right-on-square" />
-                        <a target="_blank" class="underline text-sm" href="/storage/{{ $activity->info_file }}">Info-PDF ansehen</a>
+    @if($show_activity_overview)
+        <x-menu-separator/>
+        <p class="text-xl font-bold mb-3">Aktivitäten</p>
+        <div class="flex flex-col gap-3">
+            @foreach($activities as $activity)
+                <x-card shadow>
+                    <div class="flex flex-row justify-between text-lg font-semibold">
+                        <p>{{ $activity->name }}</p>
+                        <p>
+                            ≈ {{ number_format($activity->base_price) }} €
+                        </p>
                     </div>
-                @endif
-            </x-card>
-        @endforeach
-    </div>
+                    @if($activity->description)
+                        <x-menu-separator/>
+                        <p>{{ $activity->description }}</p>
+                    @endif
+                    @if($activity->info_file)
+                        <x-menu-separator/>
+                        <div class="flex flex-row items-center gap-1">
+                            <x-icon name="o-arrow-top-right-on-square" />
+                            <a target="_blank" class="underline text-sm" href="/storage/{{ $activity->info_file }}">Info-PDF ansehen</a>
+                        </div>
+                    @endif
+                </x-card>
+            @endforeach
+        </div>
+    @endif
     <x-menu-separator/>
     <p class="text-xl font-bold mb-4">Prioritäten</p>
     <x-form wire:submit="save">

@@ -56,7 +56,7 @@
                                             Default: {{ $row['default'] }}
                                         </p>
                                     </td>
-                                    <td class="p-3 text-gray-600">{{ $row['description'] }}</td>
+                                    <td class="p-3">{{ $row['description'] }}</td>
                                     <td class="p-3">
                                         <button
                                             type="button"

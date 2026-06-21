@@ -38,28 +38,28 @@ class General extends SettingsPage
                     ->numeric()
                     ->minValue(1)
                     ->required(),
-                Toggle::make('show_activity_overview')
-                    ->helperText('Show activity overview before priority selection.'),
-                Toggle::make('searchable_priority_selects')
-                    ->helperText('Use searchable priority selects.'),
-                Toggle::make('require_privacy_policy_acceptance')
-                    ->helperText('Require privacy policy acceptance on login.'),
                 TextInput::make('price_suffix')
                     ->helperText('Currency suffix for prices.')
                     ->maxLength(16)
-                    ->required(),
-                TextInput::make('phase_1_price')
-                    ->label('Global phase 1 price')
-                    ->helperText('If set, this price will be used in phase 1 for every voter, regardless of activity.')
-                    ->numeric()
-                    ->minValue(0)
-                    ->suffix($priceSuffix)
                     ->required(),
                 TextInput::make('code_pattern')
                     ->helperText('Pattern to generate voter codes like [ACDEFGHJKLMNPQRSTUVWXYZ]{3}[2345679]{3}.')
                     ->required(),
                 $this->properDatePicker('phase_1_end'),
                 $this->properDatePicker('phase_2_end'),
+                TextInput::make('phase_1_price')
+                    ->label('Global phase 1 price')
+                    ->helperText('If greater than 0, this price will be used in phase 1 for every voter, regardless of activity.')
+                    ->numeric()
+                    ->minValue(0)
+                    ->suffix($priceSuffix)
+                    ->required(),
+                Toggle::make('show_activity_overview')
+                    ->helperText('Show activity overview before priority selection.'),
+                Toggle::make('searchable_priority_selects')
+                    ->helperText('Use searchable priority selects.'),
+                Toggle::make('require_privacy_policy_acceptance')
+                    ->helperText('Require privacy policy acceptance on login.'),
             ]);
     }
 

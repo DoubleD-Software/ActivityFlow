@@ -91,6 +91,12 @@ return [
             'DE' => 'Sie haben sich erfolgreich mit dem Code :code angemeldet.',
             'EN' => 'You are logged in with code :code.',
         ],
+        'common.event_price' => [
+            'group' => 'Common',
+            'description' => 'Event-wide phase 1 payment amount. Supports :price and :suffix.',
+            'DE' => 'Preis für die gesamte Veranstaltung: :price :suffix',
+            'EN' => 'Price for the whole event: :price :suffix',
+        ],
         'selection.activities_heading' => [
             'group' => 'Selection',
             'description' => 'Heading for the activity overview.',

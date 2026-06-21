@@ -12,6 +12,7 @@ state([
     'show_activity_overview' => app(GeneralSettings::class)->show_activity_overview,
     'searchable_priority_selects' => app(GeneralSettings::class)->searchable_priority_selects,
     'price_suffix' => app(GeneralSettings::class)->price_suffix,
+    'phase_1_price' => app(GeneralSettings::class)->phase_1_price,
     'code' => session('code'),
 ]);
 
@@ -74,6 +75,12 @@ mount(function () {
         <p>
             {{ Translations::get('selection.logged_in', ['code' => $code]) }}
         </p>
+        @if($phase_1_price > 0)
+            <x-menu-separator/>
+            <p class="font-semibold">
+                {{ Translations::get('common.event_price', ['price' => number_format($phase_1_price), 'suffix' => $price_suffix]) }}
+            </p>
+        @endif
     </x-card>
     @if($show_activity_overview)
         <x-menu-separator/>

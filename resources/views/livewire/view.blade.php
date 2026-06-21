@@ -11,6 +11,7 @@ state([
     'voter' => null,
     'phase' => app(GeneralSettings::class)->phase,
     'price_suffix' => app(GeneralSettings::class)->price_suffix,
+    'phase_1_price' => app(GeneralSettings::class)->phase_1_price,
 ]);
 
 mount(function () {
@@ -46,6 +47,11 @@ mount(function () {
                 <p class="mb-1">
                     {{ Translations::get('view.phase1_after_vote', ['date' => app(GeneralSettings::class)->phase_1_end->format('d.m.Y')]) }}
                 </p>
+                @if($phase_1_price > 0)
+                    <p class="mb-1 font-semibold">
+                        {{ Translations::get('common.event_price', ['price' => number_format($phase_1_price), 'suffix' => $price_suffix]) }}
+                    </p>
+                @endif
                 <p>
                     @php($parts = explode(':email_link', Translations::get('view.change_selection_contact', ['email_link' => ':email_link'])))
                     {{ $parts[0] ?? '' }}<a href="mailto:{{ app(RepresentativeSettings::class)->email }}" class="underline">{{ app(RepresentativeSettings::class)->email }}</a>{{ $parts[1] ?? '' }}
@@ -57,6 +63,11 @@ mount(function () {
                 <p class="mb-1">
                     {{ Translations::get('view.voted_waiting') }}
                 </p>
+                @if($phase_1_price > 0)
+                    <p class="font-semibold">
+                        {{ Translations::get('common.event_price', ['price' => number_format($phase_1_price), 'suffix' => $price_suffix]) }}
+                    </p>
+                @endif
             </x-card>
         @endif
         <x-menu-separator/>
@@ -66,7 +77,7 @@ mount(function () {
                 <x-card shadow>
                     <div class="flex flex-row justify-between text-lg font-semibold">
                         <p>{{ $loop->iteration }}. {{ $priority->activity->name }}</p>
-                        <p>≈ {{ number_format($priority->calculatePrice()) }} {{ $price_suffix }}</p>
+                        <p>≈ {{ number_format($priority->calculateActivityPrice()) }} {{ $price_suffix }}</p>
                     </div>
                     @if($priority->activity->description)
                         <x-menu-separator/>

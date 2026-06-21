@@ -11,12 +11,21 @@
                 the only mapping between the voter's code and the name.<br>Upload it to the load mappings section on other devices.
             </p>
             <p class="text-sm text-danger-600" x-show="!codePatternValid" x-text="codePatternError"></p>
-            <input
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                @change="handleFileChange"
-                class="fi-input cursor-pointer"
-            />
+            <div class="flex flex-wrap gap-3">
+                <input
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    @change="handleFileChange"
+                    class="fi-input cursor-pointer"
+                />
+                <button
+                    type="button"
+                    class="fi-btn fi-btn-secondary"
+                    @click="downloadCodeGenerationTemplate"
+                >
+                    Download template
+                </button>
+            </div>
             <div x-show="rows || skipped" class="space-y-1">
                 <p><strong>Extracted:</strong> <span x-text="rows"></span></p>
                 <p><strong>Skipped rows:</strong> <span x-text="skipped"></span></p>

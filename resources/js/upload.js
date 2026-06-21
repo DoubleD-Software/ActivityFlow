@@ -215,6 +215,19 @@ window.uploadManager = function ($wire, options = {}) {
             this.done = false;
         },
 
+        downloadCodeGenerationTemplate() {
+            const data = [
+                ['Name', 'Class'],
+                ['Example Voter', 'Example Class'],
+            ];
+
+            const worksheet = XLSX.utils.aoa_to_sheet(data);
+            worksheet['!cols'] = autoFitCols(data);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Voters');
+            XLSX.writeFile(workbook, 'code_generation_template.xlsx');
+        },
+
         async loadActivityImportFile(e) {
             const file = e.target.files?.[0];
             if (!file) return;

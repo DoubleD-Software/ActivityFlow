@@ -32,6 +32,10 @@ class Content extends SettingsPage
                     ->helperText('Typst source for the phase 2 PDFs.')
                     ->autosize()
                     ->required(),
+                Textarea::make('privacy_policy_markdown')
+                    ->helperText('Markdown for the privacy policy. Available placeholders: {{ representative_name }}, {{ representative_address }}, {{ representative_email_reveal }}.')
+                    ->autosize()
+                    ->required(),
             ]);
     }
 }

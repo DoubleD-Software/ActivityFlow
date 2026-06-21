@@ -85,6 +85,13 @@ mount(function () {
                         <x-menu-separator/>
                         <p>{{ $priority->activity->description }}</p>
                     @endif
+                    @if($activity->info_file)
+                        <x-menu-separator/>
+                        <div class="flex flex-row items-center gap-1">
+                            <x-icon name="o-arrow-top-right-on-square" />
+                            <a target="_blank" class="underline text-sm" href="/storage/{{ $activity->info_file }}">{{ Translations::get('selection.info_file') }}</a>
+                        </div>
+                    @endif
                 </x-card>
             @endforeach
         </div>

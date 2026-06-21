@@ -15,7 +15,11 @@ rules(['code' => 'required|string'])
     ->messages([
         '*' => 'Ungültiger Code.',
     ]);
-state(['code' => '']);
+state([
+    'code' => '',
+    'privacy_policy_accepted' => false,
+    'requires_privacy_policy_acceptance' => app(GeneralSettings::class)->require_privacy_policy_acceptance,
+]);
 
 $redirectFlow = function () {
     if (app(GeneralSettings::class)->phase !== PhaseEnum::Phase1) {
@@ -34,13 +38,17 @@ mount(function () use ($redirectFlow) {
         return null;
     }
     if (request()->filled('code')) {
+        $code = Str::upper(request('code'));
+        if ($this->requires_privacy_policy_acceptance) {
+            $this->code = $code;
+            return null;
+        }
         if (RateLimiter::tooManyAttempts(GLOBAL_LOGIN_LIMITER, 10)) {
             $this->resetErrorBag();
             $this->addError('code', 'Zu viele Anmeldeversuche. Bitte versuche es später erneut.');
             return null;
         }
         RateLimiter::hit(GLOBAL_LOGIN_LIMITER);
-        $code = Str::upper(request('code'));
         $voter = Voter::where('code', $code)->first();
         if (!$voter) {
             session()->flush();
@@ -56,9 +64,13 @@ mount(function () use ($redirectFlow) {
 });
 
 $login = function () use ($redirectFlow) {
+    $this->resetErrorBag();
+    if ($this->requires_privacy_policy_acceptance && !$this->privacy_policy_accepted) {
+        $this->addError('privacy_policy_accepted', 'Bitte bestätige die Datenschutzerklärung.');
+        return null;
+    }
     if (RateLimiter::tooManyAttempts(GLOBAL_LOGIN_LIMITER, 10)) {
         $seconds = RateLimiter::availableIn(GLOBAL_LOGIN_LIMITER);
-        $this->resetErrorBag();
         $this->addError('code', "Zu viele Anmeldeversuche. Bitte versuche es in $seconds Sekunden erneut.");
         return null;
     }
@@ -82,6 +94,32 @@ $login = function () use ($redirectFlow) {
         <h2 class="text-xl font-bold mb-4">Anmelden mit Code</h2>
         <x-form class="w-full" wire:submit="login">
             <x-input placeholder="6-stelliger Code" wire:model="code" icon="o-ellipsis-horizontal"/>
+            @if($requires_privacy_policy_acceptance)
+                <div>
+                    <label class="flex gap-3 items-start cursor-pointer">
+                        <input
+                            type="checkbox"
+                            class="checkbox"
+                            wire:model="privacy_policy_accepted"
+                        />
+                        <span class="text-sm font-medium">
+                            Ich habe die
+                            <a
+                                href="{{ route('privacy') }}"
+                                target="_blank"
+                                rel="noopener"
+                                class="underline"
+                            >
+                                Datenschutzerklärung
+                            </a>
+                            gelesen und akzeptiere sie.
+                        </span>
+                    </label>
+                    @error('privacy_policy_accepted')
+                        <div class="text-error">{{ $message }}</div>
+                    @enderror
+                </div>
+            @endif
             <x-button label="Login" type="submit" icon="o-arrow-right-end-on-rectangle" class="btn-primary"
                       spinner="login"/>
         </x-form>

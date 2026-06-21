@@ -47,6 +47,8 @@ class General extends SettingsPage
                     ->label('Show activity overview before priority selection.'),
                 Toggle::make('searchable_priority_selects')
                     ->label('Use searchable priority selects.'),
+                Toggle::make('require_privacy_policy_acceptance')
+                    ->label('Require privacy policy acceptance on login.'),
                 TextInput::make('code_pattern')
                     ->label('Code pattern')
                     ->helperText('Pattern like [ACDEFGHJKLMNPQRSTUVWXYZ]{3}[2345679]{3}.')

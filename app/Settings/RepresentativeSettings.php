@@ -12,6 +12,6 @@ class RepresentativeSettings extends Settings
 
     public static function group(): string
     {
-        return 'general';
+        return 'representative';
     }
 }

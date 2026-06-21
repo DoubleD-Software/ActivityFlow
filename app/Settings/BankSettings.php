@@ -12,6 +12,6 @@ class BankSettings extends Settings
 
     public static function group(): string
     {
-        return 'general';
+        return 'bank';
     }
 }

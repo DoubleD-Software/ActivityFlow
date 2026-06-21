@@ -6,6 +6,7 @@ return new class extends SettingsMigration
 {
     public function up(): void
     {
-        $this->migrator->add('general.phase_1_price', 0.0);
+        $this->migrator->add('translations.default_language', 'DE');
+        $this->migrator->add('translations.strings', []);
     }
 };

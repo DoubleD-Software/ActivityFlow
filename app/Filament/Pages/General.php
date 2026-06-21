@@ -2,7 +2,6 @@
 
 namespace App\Filament\Pages;
 
-use App\Enums\LocaleEnum;
 use App\Enums\PhaseEnum;
 use App\Settings\GeneralSettings;
 use BackedEnum;
@@ -29,9 +28,6 @@ class General extends SettingsPage
         return $schema
             ->components([
                 TextInput::make('event_name')
-                    ->required(),
-                Select::make('locale')
-                    ->options(LocaleEnum::class)
                     ->required(),
                 Select::make('phase')
                     ->helperText('The current phase, independent of the phase dates.')

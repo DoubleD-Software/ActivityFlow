@@ -3,6 +3,7 @@
 use App\Enums\ActivityFieldType;
 use App\Models\Activity;
 use App\Settings\GeneralSettings;
+use App\Support\Translations;
 use function Livewire\Volt\{mount, state};
 
 $priorityIds = session('priorities', []);
@@ -58,7 +59,7 @@ $save = function () {
             if ($field->required && ($value === null || $value === '')) {
                 $this->addError(
                     "answers.$answerPath",
-                    'Bitte wähle eine Option.'
+                    Translations::get('fields.option_required')
                 );
                 continue;
             }
@@ -66,7 +67,7 @@ $save = function () {
                 if (!is_numeric($value) || !$field->options->contains('id', (int) $value)) {
                     $this->addError(
                         "answers.$answerPath",
-                        'Ungültige Auswahl.'
+                        Translations::get('fields.invalid_option')
                     );
                 }
             }
@@ -91,7 +92,7 @@ $back = function () {
 ?>
 
 <div>
-    <p class="text-xl font-bold mb-4">Zusätzliche Angaben</p>
+    <p class="text-xl font-bold mb-4">{{ Translations::get('fields.heading') }}</p>
     <x-form wire:submit="save" class="flex flex-col gap-1">
         @foreach($activities as $activity)
             @php
@@ -121,7 +122,7 @@ $back = function () {
                 </div>
                 @if($activity->fields->isEmpty())
                     <p class="text-sm text-gray-600 dark:text-gray-400">
-                        Diese Aktivität benötigt keine Angaben.
+                        {{ Translations::get('fields.no_details_required') }}
                     </p>
                 @else
                     <div class="flex flex-col gap-4">
@@ -147,7 +148,7 @@ $back = function () {
                                     <x-select
                                         :options="$parsedOptions"
                                         label="{{ $field->label }}"
-                                        placeholder="Bitte auswählen"
+                                        placeholder="{{ Translations::get('fields.select_placeholder') }}"
                                         option-value="id"
                                         option-label="label"
                                         wire:model.live="answers.{{ $activity->id }}.{{ $field->id }}"
@@ -156,7 +157,7 @@ $back = function () {
                                 </div>
                             @else
                                 <p class="text-sm text-gray-500 italic">
-                                    Fragetyp "{{ $field->type }}" ist noch nicht implementiert.
+                                    {{ Translations::get('fields.unsupported_field_type', ['type' => $field->type]) }}
                                 </p>
                             @endif
                         @endforeach
@@ -165,8 +166,8 @@ $back = function () {
             </x-card>
         @endforeach
         <x-slot:actions class="justify-between">
-            <x-button icon="o-arrow-left" label="Zurück" wire:click="back" />
-            <x-button icon="o-arrow-right" label="Weiter" class="btn-primary" type="submit" spinner="save"/>
+            <x-button icon="o-arrow-left" label="{{ Translations::get('common.back') }}" wire:click="back" />
+            <x-button icon="o-arrow-right" label="{{ Translations::get('common.next') }}" class="btn-primary" type="submit" spinner="save"/>
         </x-slot:actions>
     </x-form>
 </div>

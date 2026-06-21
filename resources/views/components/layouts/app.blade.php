@@ -39,8 +39,8 @@
     <x-toast />
 
     <footer class="py-4 text-center mt-auto text-sm">
-        <p>powered by ActivityFlow</p>
-        <a class="underline" href="/privacy">Datenschutzerklärung</a>
+        <p>{{ \App\Support\Translations::get('layout.powered_by', ['app' => 'ActivityFlow']) }}</p>
+        <a class="underline" href="/privacy">{{ \App\Support\Translations::get('layout.privacy_link') }}</a>
     </footer>
 </body>
 </html>

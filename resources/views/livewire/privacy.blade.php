@@ -2,6 +2,7 @@
 
 use App\Settings\ContentSettings;
 use App\Settings\RepresentativeSettings;
+use App\Support\Translations;
 use Illuminate\Support\Str;
 use function Livewire\Volt\{state};
 
@@ -51,7 +52,7 @@ $renderMarkdown = function (string $markdown): string {
                     </a>
                 @else
                     <button type="button" wire:click="revealEmail" class="underline">
-                        Show email address
+                        {{ Translations::get('privacy.show_email') }}
                     </button>
                 @endif
             </p>

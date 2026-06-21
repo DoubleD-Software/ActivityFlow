@@ -4,6 +4,7 @@ use App\Enums\PhaseEnum;
 use App\Models\Voter;
 use App\Settings\GeneralSettings;
 use App\Settings\RepresentativeSettings;
+use App\Support\Translations;
 use function Livewire\Volt\{mount, state};
 
 state([
@@ -35,34 +36,31 @@ mount(function () {
 
 <div>
     @if(app(GeneralSettings::class)->phase == PhaseEnum::Idle)
-        <p class="text-center text-xl">Derzeit ist keine Wahl aktiv!</p>
+        <p class="text-center text-xl">{{ Translations::get('login.idle') }}</p>
     @endif
 
     @if(($phase == PhaseEnum::Phase1 || $phase == PhaseEnum::Tallying) && $voter && $voter->priorities()->exists())
         @if($phase == PhaseEnum::Phase1)
             <x-card class="border-primary border" shadow>
-                <p class="font-semibold text-lg mb-1">Sie haben bereits gewählt!</p>
+                <p class="font-semibold text-lg mb-1">{{ Translations::get('view.already_voted_title') }}</p>
                 <p class="mb-1">
-                    Die Aktivitäten und die exakten Preise werden nach Ende der Wahl
-                    ({{ app(GeneralSettings::class)->phase_1_end->format('d.m.Y') }})
-                    schnellstmöglich bekannt gegeben.
+                    {{ Translations::get('view.phase1_after_vote', ['date' => app(GeneralSettings::class)->phase_1_end->format('d.m.Y')]) }}
                 </p>
                 <p>
-                    Möchten Sie Ihre Auswahl ändern, kontaktieren Sie bitte den Verantwortlichen.
-                    (E-Mail: <a href="mailto:{{ app(RepresentativeSettings::class)->email }}"
-                                class="underline">{{ app(RepresentativeSettings::class)->email }}</a>)
+                    @php($parts = explode(':email_link', Translations::get('view.change_selection_contact', ['email_link' => ':email_link'])))
+                    {{ $parts[0] ?? '' }}<a href="mailto:{{ app(RepresentativeSettings::class)->email }}" class="underline">{{ app(RepresentativeSettings::class)->email }}</a>{{ $parts[1] ?? '' }}
                 </p>
             </x-card>
         @else
             <x-card class="border-primary border" shadow>
-                <p class="font-semibold text-lg mb-1">Sie haben erfolgreich gewählt!</p>
+                <p class="font-semibold text-lg mb-1">{{ Translations::get('view.voted_title') }}</p>
                 <p class="mb-1">
-                    Die Aktivitäten und die exakten Preise werden schnellstmöglich bekanntgegeben.
+                    {{ Translations::get('view.voted_waiting') }}
                 </p>
             </x-card>
         @endif
         <x-menu-separator/>
-        <p class="text-xl font-bold mb-3">Gewählte Aktivitäten</p>
+        <p class="text-xl font-bold mb-3">{{ Translations::get('view.selected_activities') }}</p>
         <div class="flex flex-col gap-3">
             @foreach($voter->priorities as $priority)
                 <x-card shadow>
@@ -79,14 +77,13 @@ mount(function () {
         </div>
     @elseif($phase == PhaseEnum::Tallying && $voter && !$voter->priorities()->exists())
             <x-card class="border-error border" shadow>
-                <p class="font-semibold text-lg mb-1">Sie haben nicht gewählt!</p>
+                <p class="font-semibold text-lg mb-1">{{ Translations::get('view.not_voted_title') }}</p>
                 <p class="mb-1">
-                    Es wird Ihrem Kind eine Aktivität zugewiesen.
+                    {{ Translations::get('view.not_voted_assigned') }}
                 </p>
                 <p>
-                    Sollte dies ein Fehler sein, kontaktieren Sie bitte den Verantwortlichen.
-                    (E-Mail: <a href="mailto:{{ app(RepresentativeSettings::class)->email }}"
-                                class="underline">{{ app(RepresentativeSettings::class)->email }}</a>)
+                    @php($parts = explode(':email_link', Translations::get('view.not_voted_contact', ['email_link' => ':email_link'])))
+                    {{ $parts[0] ?? '' }}<a href="mailto:{{ app(RepresentativeSettings::class)->email }}" class="underline">{{ app(RepresentativeSettings::class)->email }}</a>{{ $parts[1] ?? '' }}
                 </p>
             </x-card>
     @endif

@@ -2,6 +2,7 @@
 
 use App\Models\Activity;
 use App\Settings\GeneralSettings;
+use App\Support\Translations;
 use function Livewire\Volt\{mount, state};
 
 state([
@@ -21,7 +22,7 @@ $save = function () {
     $indices = range(0, $this->priority_amount);
     foreach ($indices as $index) {
         if (!isset($this->priorities[$index]) || $this->priorities[$index] === null || $this->priorities[$index] === '') {
-            $this->addError("priorities.$index", 'Bitte wähle eine Aktivität.');
+            $this->addError("priorities.$index", Translations::get('selection.activity_required'));
         }
     }
     if ($this->getErrorBag()->isNotEmpty()) {
@@ -39,7 +40,7 @@ $save = function () {
             foreach ($dupIndices as $idx) {
                 $this->addError(
                     "priorities.$idx",
-                    'Jede Priorität muss unterschiedlich sein.'
+                    Translations::get('selection.priority_duplicate')
                 );
             }
         }
@@ -71,12 +72,12 @@ mount(function () {
 <div>
     <x-card class="border-primary border" shadow>
         <p>
-            Sie haben sich erfolgreich mit dem Code <strong>{{ $code }}</strong> angemeldet.
+            {{ Translations::get('selection.logged_in', ['code' => $code]) }}
         </p>
     </x-card>
     @if($show_activity_overview)
         <x-menu-separator/>
-        <p class="text-xl font-bold mb-3">Aktivitäten</p>
+        <p class="text-xl font-bold mb-3">{{ Translations::get('selection.activities_heading') }}</p>
         <div class="flex flex-col gap-3">
             @foreach($activities as $activity)
                 <x-card shadow>
@@ -94,7 +95,7 @@ mount(function () {
                         <x-menu-separator/>
                         <div class="flex flex-row items-center gap-1">
                             <x-icon name="o-arrow-top-right-on-square" />
-                            <a target="_blank" class="underline text-sm" href="/storage/{{ $activity->info_file }}">Info-PDF ansehen</a>
+                            <a target="_blank" class="underline text-sm" href="/storage/{{ $activity->info_file }}">{{ Translations::get('selection.info_file') }}</a>
                         </div>
                     @endif
                 </x-card>
@@ -102,27 +103,27 @@ mount(function () {
         </div>
     @endif
     <x-menu-separator/>
-    <p class="text-xl font-bold mb-4">Prioritäten</p>
+    <p class="text-xl font-bold mb-4">{{ Translations::get('selection.priorities_heading') }}</p>
     <x-form wire:submit="save">
         @foreach(range(0, $this->priority_amount) as $i)
             @if($searchable_priority_selects)
                 <x-choices-offline
                     :options="$activities"
-                    placeholder="Wähle eine Aktivität"
-                    label="Priorität {{ $i + 1 }}"
+                    placeholder="{{ Translations::get('selection.choose_activity') }}"
+                    label="{{ Translations::get('selection.priority_label', ['number' => $i + 1]) }}"
                     option-value="id"
                     option-label="name"
                     wire:model="priorities.{{ $i }}"
                     @change-selection="$wire.clearAnswerError({{ $i }})"
                     searchable
                     single
-                    no-result-text="Keine Aktivitäten gefunden."
+                    no-result-text="{{ Translations::get('selection.no_activities_found') }}"
                 />
             @else
                 <x-select
                     :options="$activities"
-                    placeholder="Wähle eine Aktivität"
-                    label="Priorität {{ $i + 1 }}"
+                    placeholder="{{ Translations::get('selection.choose_activity') }}"
+                    label="{{ Translations::get('selection.priority_label', ['number' => $i + 1]) }}"
                     option-value="id"
                     option-label="name"
                     wire:model="priorities.{{ $i }}"
@@ -131,7 +132,7 @@ mount(function () {
             @endif
         @endforeach
         <x-slot:actions>
-            <x-button icon="o-arrow-right" label="Weiter" class="btn-primary" type="submit" spinner="save"/>
+            <x-button icon="o-arrow-right" label="{{ Translations::get('common.next') }}" class="btn-primary" type="submit" spinner="save"/>
         </x-slot:actions>
     </x-form>
 </div>

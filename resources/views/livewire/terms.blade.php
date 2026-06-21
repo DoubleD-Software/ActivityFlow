@@ -8,6 +8,7 @@ use App\Models\VoterActivityField;
 use App\Models\VoterPriority;
 use App\Settings\ContentSettings;
 use App\Settings\GeneralSettings;
+use App\Support\Translations;
 use Illuminate\Support\Facades\DB;
 use function Livewire\Volt\{mount, state};
 
@@ -31,7 +32,7 @@ $save = function () use ($answerCount, $answers, $priorityIds) {
     $this->resetErrorBag();
 
     if (!$this->accepted_terms) {
-        $this->addError('accepted_terms', 'Bitte akzeptiere die Bedingungen.');
+        $this->addError('accepted_terms', Translations::get('terms.accept_required'));
         return null;
     }
 
@@ -110,7 +111,7 @@ $back = function () use ($answerCount) {
 ?>
 
 <div>
-    <p class="text-xl mb-2 font-bold">Allgemeine Bedingungen</p>
+    <p class="text-xl mb-2 font-bold">{{ Translations::get('terms.heading') }}</p>
     <p class="mb-6 whitespace-pre-line">{{ $generalTerms }}</p>
     @if($activities->isNotEmpty())
         <div class="mb-4 space-y-4">
@@ -120,7 +121,7 @@ $back = function () use ($answerCount) {
                     @if($activity->terms)
                         <p class="whitespace-pre-line">{{ $activity->terms }}</p>
                     @else
-                        <p>Keine zusätzlichen Bedingungen für diese Aktivität.</p>
+                        <p>{{ Translations::get('terms.none') }}</p>
                     @endif
                 </div>
             @endforeach
@@ -129,12 +130,12 @@ $back = function () use ($answerCount) {
     <x-menu-separator/>
     <x-form wire:submit="save" class="flex flex-col gap-3">
         <div>
-            <x-checkbox label="Ich akzeptiere die Bedingungen" wire:model="accepted_terms"/>
-            <p class="text-sm mt-1">Sie haben diese durchgelesen, verstanden und Ihrem Kind erklärt.</p>
+            <x-checkbox label="{{ Translations::get('terms.accept_label') }}" wire:model="accepted_terms"/>
+            <p class="text-sm mt-1">{{ Translations::get('terms.accept_help') }}</p>
         </div>
         <x-slot:actions>
-            <x-button icon="o-arrow-left" label="Zurück" wire:click="back" />
-            <x-button icon="o-rocket-launch" label="Verbindlich wählen" class="btn-primary" type="submit" spinner="save" />
+            <x-button icon="o-arrow-left" label="{{ Translations::get('common.back') }}" wire:click="back" />
+            <x-button icon="o-rocket-launch" label="{{ Translations::get('terms.submit') }}" class="btn-primary" type="submit" spinner="save" />
         </x-slot:actions>
     </x-form>
 </div>

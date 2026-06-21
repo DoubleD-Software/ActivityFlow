@@ -2,6 +2,7 @@
 
 use App\Enums\PhaseEnum;
 use App\Settings\GeneralSettings;
+use App\Support\Translations;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use App\Models\Voter;
@@ -13,7 +14,7 @@ const GLOBAL_LOGIN_LIMITER = 'login-global';
 
 rules(['code' => 'required|string'])
     ->messages([
-        '*' => 'Ungültiger Code.',
+        '*' => Translations::get('login.invalid_code'),
     ]);
 state([
     'code' => '',
@@ -45,14 +46,14 @@ mount(function () use ($redirectFlow) {
         }
         if (RateLimiter::tooManyAttempts(GLOBAL_LOGIN_LIMITER, 10)) {
             $this->resetErrorBag();
-            $this->addError('code', 'Zu viele Anmeldeversuche. Bitte versuche es später erneut.');
+            $this->addError('code', Translations::get('login.too_many_attempts_later'));
             return null;
         }
         RateLimiter::hit(GLOBAL_LOGIN_LIMITER);
         $voter = Voter::where('code', $code)->first();
         if (!$voter) {
             session()->flush();
-            $this->addError('code', 'Ungültiger Code.');
+            $this->addError('code', Translations::get('login.invalid_code'));
             return null;
         }
         session(['code' => $voter->code]);
@@ -66,12 +67,12 @@ mount(function () use ($redirectFlow) {
 $login = function () use ($redirectFlow) {
     $this->resetErrorBag();
     if ($this->requires_privacy_policy_acceptance && !$this->privacy_policy_accepted) {
-        $this->addError('privacy_policy_accepted', 'Bitte bestätige die Datenschutzerklärung.');
+        $this->addError('privacy_policy_accepted', Translations::get('login.privacy_required'));
         return null;
     }
     if (RateLimiter::tooManyAttempts(GLOBAL_LOGIN_LIMITER, 10)) {
         $seconds = RateLimiter::availableIn(GLOBAL_LOGIN_LIMITER);
-        $this->addError('code', "Zu viele Anmeldeversuche. Bitte versuche es in $seconds Sekunden erneut.");
+        $this->addError('code', Translations::get('login.too_many_attempts', ['seconds' => $seconds]));
         return null;
     }
     RateLimiter::hit(GLOBAL_LOGIN_LIMITER);
@@ -79,7 +80,7 @@ $login = function () use ($redirectFlow) {
     $this->validate();
     $voter = Voter::where('code', $this->code)->first();
     if (!$voter) {
-        $this->addError('code', 'Ungültiger Code.');
+        $this->addError('code', Translations::get('login.invalid_code'));
         return null;
     }
     session(['code' => $voter->code]);
@@ -89,11 +90,11 @@ $login = function () use ($redirectFlow) {
 
 <div class="flex items-center justify-center h-full flex-col">
     @if(app(GeneralSettings::class)->phase === PhaseEnum::Idle)
-        <p class="text-center text-xl">Derzeit ist keine Wahl aktiv!</p>
+        <p class="text-center text-xl">{{ Translations::get('login.idle') }}</p>
     @else
-        <h2 class="text-xl font-bold mb-4">Anmelden mit Code</h2>
+        <h2 class="text-xl font-bold mb-4">{{ Translations::get('login.title') }}</h2>
         <x-form class="w-full" wire:submit="login">
-            <x-input placeholder="6-stelliger Code" wire:model="code" icon="o-ellipsis-horizontal"/>
+            <x-input placeholder="{{ Translations::get('login.code_placeholder') }}" wire:model="code" icon="o-ellipsis-horizontal"/>
             @if($requires_privacy_policy_acceptance)
                 <div>
                     <label class="flex gap-3 items-start cursor-pointer">
@@ -103,16 +104,16 @@ $login = function () use ($redirectFlow) {
                             wire:model="privacy_policy_accepted"
                         />
                         <span class="text-sm font-medium">
-                            Ich habe die
+                            {{ Translations::get('login.privacy_accept_prefix') }}
                             <a
                                 href="{{ route('privacy') }}"
                                 target="_blank"
                                 rel="noopener"
                                 class="underline"
                             >
-                                Datenschutzerklärung
+                                {{ Translations::get('login.privacy_accept_link') }}
                             </a>
-                            gelesen und akzeptiere sie.
+                            {{ Translations::get('login.privacy_accept_suffix') }}
                         </span>
                     </label>
                     @error('privacy_policy_accepted')
@@ -120,7 +121,7 @@ $login = function () use ($redirectFlow) {
                     @enderror
                 </div>
             @endif
-            <x-button label="Login" type="submit" icon="o-arrow-right-end-on-rectangle" class="btn-primary"
+            <x-button label="{{ Translations::get('login.submit') }}" type="submit" icon="o-arrow-right-end-on-rectangle" class="btn-primary"
                       spinner="login"/>
         </x-form>
     @endif

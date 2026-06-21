@@ -2,7 +2,6 @@
 
 namespace App\Settings;
 
-use App\Enums\LocaleEnum;
 use App\Enums\PhaseEnum;
 use Carbon\Carbon;
 use Spatie\LaravelSettings\Settings;
@@ -10,7 +9,6 @@ use Spatie\LaravelSettings\Settings;
 class GeneralSettings extends Settings
 {
     public string $event_name;
-    public LocaleEnum $locale = LocaleEnum::EN;
     public PhaseEnum $phase = PhaseEnum::Idle;
     public int $priority_count = 2;
     public bool $show_activity_overview = true;

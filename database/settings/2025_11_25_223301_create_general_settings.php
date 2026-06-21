@@ -8,7 +8,6 @@ return new class extends SettingsMigration
     public function up(): void
     {
         $this->migrator->add('general.event_name', 'Awesome Event');
-        $this->migrator->add('general.locale', 'DE');
         $this->migrator->add('general.phase', 'Idle');
         $this->migrator->add('general.show_activity_overview', true);
         $this->migrator->add('general.searchable_priority_selects', false);
@@ -19,6 +18,8 @@ return new class extends SettingsMigration
         $this->migrator->add('content.general_terms', 'These are the general terms.');
         $this->migrator->add('content.phase_1_generator', 'PDF Generator for Phase 1');
         $this->migrator->add('content.phase_2_generator', 'PDF Generator for Phase 2');
+        $this->migrator->add('translations.default_language', 'DE');
+        $this->migrator->add('translations.strings', []);
         $this->migrator->add('content.privacy_policy_markdown', <<<'MARKDOWN'
 # Privacy Policy
 

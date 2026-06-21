@@ -37,10 +37,18 @@
                             @foreach($groupRows as $row)
                                 @php($index = collect($rows)->search(fn ($candidate) => $candidate['key'] === $row['key']))
                                 <tr class="border-b last:border-b-0 align-top">
-                                    <td class="p-3 font-mono text-xs">{{ $row['key'] }}</td>
+                                    <td class="p-3">
+                                        <p class="font-mono text-xs">{{ $row['key'] }}</p>
+                                        @if($row['is_override'] ?? false)
+                                            <span class="mt-2 inline-block rounded bg-primary-100 px-2 py-0.5 text-xs text-primary-700">
+                                                Custom
+                                            </span>
+                                        @endif
+                                    </td>
                                     <td class="p-3">
                                         <textarea
                                             wire:model="rows.{{ $index }}.value"
+                                            wire:change="$set('rows.{{ $index }}.is_override', true)"
                                             rows="2"
                                             class="w-full rounded border px-2 py-1"
                                         ></textarea>

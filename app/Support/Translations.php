@@ -10,11 +10,11 @@ class Translations
     public static function get(string $key, array $replace = []): string
     {
         $settings = self::settings();
-        $value = trim((string) ($settings?->strings[$key] ?? ''));
+        $strings = $settings?->strings ?? [];
 
-        if ($value === '') {
-            $value = self::default($key, $settings?->default_language ?? 'DE');
-        }
+        $value = array_key_exists($key, $strings)
+            ? (string) $strings[$key]
+            : self::default($key, $settings?->default_language ?? 'DE');
 
         foreach ($replace as $name => $replacement) {
             $value = str_replace(':' . $name, (string) $replacement, $value);

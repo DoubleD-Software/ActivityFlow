@@ -10,6 +10,7 @@ state([
     'priority_amount' => app(GeneralSettings::class)->priority_count - 1,
     'show_activity_overview' => app(GeneralSettings::class)->show_activity_overview,
     'searchable_priority_selects' => app(GeneralSettings::class)->searchable_priority_selects,
+    'price_suffix' => app(GeneralSettings::class)->price_suffix,
     'code' => session('code'),
 ]);
 
@@ -82,7 +83,7 @@ mount(function () {
                     <div class="flex flex-row justify-between text-lg font-semibold">
                         <p>{{ $activity->name }}</p>
                         <p>
-                            ≈ {{ number_format($activity->base_price) }} €
+                            ≈ {{ number_format($activity->base_price) }}{{ $price_suffix }}
                         </p>
                     </div>
                     @if($activity->description)

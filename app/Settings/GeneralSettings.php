@@ -17,12 +17,12 @@ class GeneralSettings extends Settings
     public bool $show_activity_overview = true;
     public bool $searchable_priority_selects = false;
     public bool $require_privacy_policy_acceptance = false;
+    public string $price_suffix = '€';
     public string $code_pattern = '[ACDEFGHJKLMNPQRSTUVWXYZ]{3}[2345679]{3}';
     public Carbon $phase_1_end;
     public Carbon $phase_2_end;
     public string $phase_1_generator;
     public string $phase_2_generator;
-
 
     public static function group(): string
     {

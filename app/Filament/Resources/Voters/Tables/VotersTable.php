@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Voters\Tables;
 
+use App\Settings\GeneralSettings;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -15,6 +16,8 @@ class VotersTable
 {
     public static function configure(Table $table): Table
     {
+        $priceSuffix = app(GeneralSettings::class)->price_suffix;
+
         return $table
             ->columns([
                 TextColumn::make('code')
@@ -41,7 +44,7 @@ class VotersTable
                 TextColumn::make('amount_paid')
                     ->numeric()
                     ->toggleable(isToggledHiddenByDefault: true)
-                    ->suffix(' €')
+                    ->suffix($priceSuffix)
                     ->sortable(),
                 TextColumn::make('voted_at')
                     ->dateTime()

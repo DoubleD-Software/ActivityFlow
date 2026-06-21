@@ -15,6 +15,7 @@ $activities = Activity::with('fields.options')
 state([
     'priorities' => $priorityIds,
     'activities' => $activities,
+    'price_suffix' => app(GeneralSettings::class)->price_suffix,
     // answers[activityId][fieldId] = optionIndex (0,1,2, …)
     'answers' => [],
 ]);
@@ -115,7 +116,7 @@ $back = function () {
                         {{ $loop->iteration }}. {{ $activity->name }}
                     </p>
                     <p class="text-lg font-semibold">
-                        ≈ {{ number_format($currentPrice) }} €
+                        ≈ {{ number_format($currentPrice) }} {{ $price_suffix }}
                     </p>
                 </div>
                 @if($activity->fields->isEmpty())
@@ -133,7 +134,7 @@ $back = function () {
                                         $labelWithPrice = $option->label;
                                         if ($modifier != 0) {
                                             $sign = $modifier > 0 ? '+' : '';
-                                            $labelWithPrice .= ' (' . $sign . number_format($modifier) . ' €)';
+                                            $labelWithPrice .= ' (' . $sign . number_format($modifier) . ' ' . $price_suffix . ')';
                                         }
                                         $parsedOptions[] = [
                                             'id' => (string) $option->id,

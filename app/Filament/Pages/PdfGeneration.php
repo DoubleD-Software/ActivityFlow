@@ -63,6 +63,11 @@ class PdfGeneration extends Page
         return app(GeneralSettings::class)->phase_2_end->format('d.m.Y');
     }
 
+    public function getPriceSuffix(): string
+    {
+        return app(GeneralSettings::class)->price_suffix;
+    }
+
     public function getPhase2PdfData(array $codes): array
     {
         $cleanCodes = collect($codes)

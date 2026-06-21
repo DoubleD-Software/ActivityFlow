@@ -49,6 +49,10 @@ class General extends SettingsPage
                     ->label('Use searchable priority selects.'),
                 Toggle::make('require_privacy_policy_acceptance')
                     ->label('Require privacy policy acceptance on login.'),
+                TextInput::make('price_suffix')
+                    ->label('Price suffix')
+                    ->maxLength(16)
+                    ->required(),
                 TextInput::make('code_pattern')
                     ->label('Code pattern')
                     ->helperText('Pattern like [ACDEFGHJKLMNPQRSTUVWXYZ]{3}[2345679]{3}.')

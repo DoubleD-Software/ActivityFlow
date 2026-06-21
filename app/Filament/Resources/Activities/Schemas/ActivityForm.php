@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Activities\Schemas;
 
 use App\Enums\ActivityFieldType;
+use App\Settings\GeneralSettings;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -17,6 +18,8 @@ class ActivityForm
 {
     public static function configure(Schema $schema): Schema
     {
+        $priceSuffix = app(GeneralSettings::class)->price_suffix;
+
         return $schema
             ->components([
                 TextInput::make('name')
@@ -24,7 +27,7 @@ class ActivityForm
                     ->required(),
                 TextInput::make('base_price')
                     ->numeric()
-                    ->suffix(' €'),
+                    ->suffix($priceSuffix),
                 Textarea::make('description')
                     ->autosize(),
                 Textarea::make('template_description')
@@ -57,7 +60,7 @@ class ActivityForm
                             ->required(),
                         TextInput::make('price_modifier')
                             ->numeric()
-                            ->suffix('€')
+                            ->suffix($priceSuffix)
                             ->visible(fn($get) => $get('type') !== ActivityFieldType::Select->value),
                         Repeater::make('options')
                             ->relationship('options')
@@ -70,7 +73,7 @@ class ActivityForm
                                     ->numeric()
                                     ->default(0)
                                     ->required()
-                                    ->suffix('€'),
+                                    ->suffix($priceSuffix),
                             ])
                             ->minItems(1)
                             ->defaultItems(1)

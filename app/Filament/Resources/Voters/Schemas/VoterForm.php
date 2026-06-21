@@ -6,6 +6,7 @@ use App\Enums\ActivityFieldType;
 use App\Models\Activity;
 use App\Models\ActivityField;
 use App\Models\VoterPriority;
+use App\Settings\GeneralSettings;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
@@ -19,13 +20,15 @@ class VoterForm
 {
     public static function configure(Schema $schema): Schema
     {
+        $priceSuffix = app(GeneralSettings::class)->price_suffix;
+
         return $schema
             ->components([
                 TextInput::make('code')->required(),
                 DateTimePicker::make('voted_at')->native(false),
                 DateTimePicker::make('paid_at')->native(false),
                 DateTimePicker::make('consent_received_at')->native(false),
-                TextInput::make('amount_paid')->numeric()->suffix(' €'),
+                TextInput::make('amount_paid')->numeric()->suffix($priceSuffix),
                 Select::make('priority_id')
                     ->label('Final activity')
                     ->placeholder('None')
@@ -228,7 +231,7 @@ class VoterForm
                     ->label('Final price')
                     ->disabled()
                     ->dehydrated(false)
-                    ->suffix(' €')
+                    ->suffix($priceSuffix)
                     ->formatStateUsing(function (Get $get): ?string {
                         $priorityId = $get('priority_id');
                         if (!$priorityId) {
@@ -288,6 +291,6 @@ class VoterForm
 
         $sign = $modifier > 0 ? '+' : '';
 
-        return $label . ' (' . $sign . number_format($modifier) . ' €)';
+        return $label . ' (' . $sign . number_format($modifier) . ' ' . app(GeneralSettings::class)->price_suffix . ')';
     }
 }

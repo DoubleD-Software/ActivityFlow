@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Activities\Tables;
 
+use App\Settings\GeneralSettings;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -12,6 +13,8 @@ class ActivitiesTable
 {
     public static function configure(Table $table): Table
     {
+        $priceSuffix = app(GeneralSettings::class)->price_suffix;
+
         return $table
             ->columns([
                 TextColumn::make('name')
@@ -26,7 +29,7 @@ class ActivitiesTable
                     ->searchable(),
                 TextColumn::make('base_price')
                     ->numeric()
-                    ->suffix(' €')
+                    ->suffix($priceSuffix)
                     ->sortable(),
                 TextColumn::make('max_voters')
                     ->sortable(),

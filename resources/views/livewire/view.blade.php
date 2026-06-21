@@ -6,7 +6,11 @@ use App\Settings\GeneralSettings;
 use App\Settings\RepresentativeSettings;
 use function Livewire\Volt\{mount, state};
 
-state(['voter' => null, 'phase' => app(GeneralSettings::class)->phase]);
+state([
+    'voter' => null,
+    'phase' => app(GeneralSettings::class)->phase,
+    'price_suffix' => app(GeneralSettings::class)->price_suffix,
+]);
 
 mount(function () {
     if (!session()->has('code')) {
@@ -64,7 +68,7 @@ mount(function () {
                 <x-card shadow>
                     <div class="flex flex-row justify-between text-lg font-semibold">
                         <p>{{ $loop->iteration }}. {{ $priority->activity->name }}</p>
-                        <p>≈ {{ number_format($priority->calculatePrice()) }} €</p>
+                        <p>≈ {{ number_format($priority->calculatePrice()) }} {{ $price_suffix }}</p>
                     </div>
                     @if($priority->activity->description)
                         <x-menu-separator/>

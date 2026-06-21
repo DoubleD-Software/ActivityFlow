@@ -104,6 +104,7 @@ window.pdfManager = function ($wire) {
             const phase2End = isPhase2 ? await $wire.getPhase2End() : '';
             const representativeEmail = await $wire.getRepresentativeEmail();
             const bank = isPhase2 ? await $wire.getBankDetails() : { iban: '', bic: '', account_holder: '' };
+            const priceSuffix = isPhase2 ? await $wire.getPriceSuffix() : '';
 
             if (!template) {
                 const label = isPhase2 ? 'Phase 2' : 'Phase 1';
@@ -166,6 +167,7 @@ window.pdfManager = function ($wire) {
                         bank,
                         activityInfo,
                         price,
+                        priceSuffix,
                     });
 
                     const pdfData = await $typst.pdf({ mainContent: typstSource });
@@ -213,6 +215,7 @@ window.pdfManager = function ($wire) {
             const phase1End = await $wire.getPhase1End();
             const phase2End = isPhase1 ? '' : await $wire.getPhase2End();
             const bank = isPhase1 ? { iban: '', bic: '', account_holder: '' } : await $wire.getBankDetails();
+            const priceSuffix = isPhase1 ? '' : await $wire.getPriceSuffix();
 
             let activityInfo = { name: '', description: '', terms: '', base_price: null };
             if (!isPhase1) {
@@ -241,6 +244,7 @@ window.pdfManager = function ($wire) {
                 bank,
                 activityInfo,
                 price,
+                priceSuffix,
             });
 
             const safeName = (activityInfo.name || 'activity').replace(/[^A-Za-z0-9_-]+/g, '_');
@@ -266,6 +270,7 @@ window.pdfManager = function ($wire) {
             bank,
             activityInfo,
             price,
+            priceSuffix,
         }) {
             const code = person.code ?? '';
             const svg = await QRCode.toString(qrPath + code, { type: 'svg', errorCorrectionLevel: 'M' });
@@ -288,6 +293,7 @@ window.pdfManager = function ($wire) {
                     .replace(/{{\s*description\s*}}/g, activityInfo.description ?? '')
                     .replace(/{{\s*terms\s*}}/g, activityInfo.terms ?? '')
                     .replace(/{{\s*price\s*}}/g, price !== '' ? String(price) : '')
+                    .replace(/{{\s*price_suffix\s*}}/g, priceSuffix ?? '')
                     .replace(/{{\s*pay_qr\s*}}/g, this.svgToTypstBytes(payQrSvg));
             }
 

@@ -298,6 +298,7 @@ window.pdfManager = function ($wire) {
                 .replace(/{{\s*pay_qr\s*}}/g, payQrSvg ? this.svgToTypstBytes(payQrSvg) : '');
             if (isPhase2) {
                 typstSource = typstSource
+                    .replace(/{{\s*activity\s*}}/g, activityInfo.name ?? '')
                     .replace(/{{\s*description\s*}}/g, activityInfo.description ?? '')
                     .replace(/{{\s*terms\s*}}/g, activityInfo.terms ?? '');
             }

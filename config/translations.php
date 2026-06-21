@@ -249,7 +249,7 @@ return [
         ],
         'view.voted_title' => [
             'group' => 'View',
-            'description' => 'Title shown after successful voting outside phase 1.',
+            'description' => 'Title shown after successful voting.',
             'DE' => 'Sie haben erfolgreich gewählt!',
             'EN' => 'You have voted successfully.',
         ],

@@ -122,8 +122,8 @@ mount(function () {
                     label="{{ Translations::get('selection.priority_label', ['number' => $i + 1]) }}"
                     option-value="id"
                     option-label="name"
-                    wire:model="priorities.{{ $i }}"
-                    @change-selection="$wire.clearAnswerError({{ $i }})"
+                    wire:model.live="priorities.{{ $i }}"
+                    @change-selection="$wire.set('priorities.{{ $i }}', $event.detail.value); $wire.clearAnswerError({{ $i }})"
                     searchable
                     single
                     no-result-text="{{ Translations::get('selection.no_activities_found') }}"

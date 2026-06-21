@@ -12,6 +12,7 @@ state([
     'phase' => app(GeneralSettings::class)->phase,
     'price_suffix' => app(GeneralSettings::class)->price_suffix,
     'phase_1_price' => app(GeneralSettings::class)->phase_1_price,
+    'just_voted' => false,
 ]);
 
 mount(function () {
@@ -31,6 +32,7 @@ mount(function () {
         return redirect()->route('flow.selection');
     }
     $this->voter = $voter;
+    $this->just_voted = (bool) session()->pull('just_voted', false);
 });
 
 ?>
@@ -43,7 +45,9 @@ mount(function () {
     @if(($phase == PhaseEnum::Phase1 || $phase == PhaseEnum::Tallying) && $voter && $voter->priorities()->exists())
         @if($phase == PhaseEnum::Phase1)
             <x-card class="border-primary border" shadow>
-                <p class="font-semibold text-lg mb-1">{{ Translations::get('view.already_voted_title') }}</p>
+                <p class="font-semibold text-lg mb-1">
+                    {{ Translations::get($just_voted ? 'view.voted_title' : 'view.already_voted_title') }}
+                </p>
                 <p class="mb-1">
                     {{ Translations::get('view.phase1_after_vote', ['date' => app(GeneralSettings::class)->phase_1_end->format('d.m.Y')]) }}
                 </p>

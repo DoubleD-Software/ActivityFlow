@@ -87,6 +87,8 @@ $save = function () use ($answerCount, $answers, $priorityIds) {
     $voter->voted_at = now();
     $voter->save();
 
+    session()->flash('just_voted', true);
+
     return redirect()->route('view');
 };
 

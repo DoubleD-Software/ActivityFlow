@@ -30,6 +30,9 @@ $redirectFlow = function () {
 };
 
 mount(function () use ($redirectFlow) {
+    if (app(GeneralSettings::class)->phase === PhaseEnum::Idle) {
+        return null;
+    }
     if (request()->filled('code')) {
         if (RateLimiter::tooManyAttempts(GLOBAL_LOGIN_LIMITER, 10)) {
             $this->resetErrorBag();
@@ -73,12 +76,16 @@ $login = function () use ($redirectFlow) {
 ?>
 
 <div class="flex items-center justify-center h-full flex-col">
-    <h2 class="text-xl font-bold mb-4">Anmelden mit Code</h2>
-    <x-form class="w-full" wire:submit="login">
-        <x-input placeholder="6-stelliger Code" wire:model="code" icon="o-ellipsis-horizontal"/>
-        <x-button label="Login" type="submit" icon="o-arrow-right-end-on-rectangle" class="btn-primary"
-                  spinner="login"/>
-    </x-form>
+    @if(app(GeneralSettings::class)->phase === PhaseEnum::Idle)
+        <p class="text-center text-xl">Derzeit ist keine Wahl aktiv!</p>
+    @else
+        <h2 class="text-xl font-bold mb-4">Anmelden mit Code</h2>
+        <x-form class="w-full" wire:submit="login">
+            <x-input placeholder="6-stelliger Code" wire:model="code" icon="o-ellipsis-horizontal"/>
+            <x-button label="Login" type="submit" icon="o-arrow-right-end-on-rectangle" class="btn-primary"
+                      spinner="login"/>
+        </x-form>
+    @endif
 </div>
 
 <script>

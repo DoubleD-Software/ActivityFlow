@@ -24,8 +24,8 @@ Artisan::command('admin:password {password?} {--username=admin}', function (?str
     $user->save();
 
     $this->info($created
-        ? "Admin user [{$username}] created."
-        : "Admin user [{$username}] password updated.");
+        ? "Admin user [$username] created."
+        : "Admin user [$username] password updated.");
 })->purpose('Create or update the admin user password.');
 
 Artisan::command('admin:delete {username=admin}', function (string $username) {
@@ -35,7 +35,7 @@ Artisan::command('admin:delete {username=admin}', function (string $username) {
 
     $user = User::query()->where('username', $username)->first();
     if (!$user) {
-        $this->fail("Admin user [{$username}] does not exist.");
+        $this->fail("Admin user [$username] does not exist.");
     }
 
     if (User::query()->count() <= 1) {
@@ -44,5 +44,25 @@ Artisan::command('admin:delete {username=admin}', function (string $username) {
 
     $user->delete();
 
-    $this->info("Admin user [{$username}] deleted.");
+    $this->info("Admin user [$username] deleted.");
 })->purpose('Delete an admin user unless it is the last account.');
+
+Artisan::command('admin:list', function () {
+    $users = User::query()
+        ->orderBy('username')
+        ->get(['id', 'username', 'created_at'])
+        ->map(fn (User $user) => [
+            'id' => $user->id,
+            'username' => $user->username,
+            'created_at' => $user->created_at?->format('Y-m-d H:i:s') ?? '',
+        ])
+        ->all();
+
+    if (empty($users)) {
+        $this->warn('No admin users found.');
+
+        return;
+    }
+
+    $this->table(['ID', 'Username', 'Created at'], $users);
+})->purpose('List all admin users.');

@@ -64,6 +64,34 @@ class Upload extends Page
         ];
     }
 
+    public function getActivityExportRows(): array
+    {
+        return Activity::query()
+            ->orderBy('name')
+            ->get([
+                'name',
+                'base_price',
+                'operating_cost',
+                'max_participants',
+                'description',
+                'terms',
+                'template_description',
+                'template_terms',
+            ])
+            ->map(fn (Activity $activity) => [
+                'name' => (string) $activity->name,
+                'base_price' => is_null($activity->base_price) ? '' : (float) $activity->base_price,
+                'operating_cost' => is_null($activity->operating_cost) ? '' : (float) $activity->operating_cost,
+                'max_participants' => is_null($activity->max_participants) ? '' : (int) $activity->max_participants,
+                'description' => (string) ($activity->description ?? ''),
+                'terms' => (string) ($activity->terms ?? ''),
+                'template_description' => (string) ($activity->template_description ?? ''),
+                'template_terms' => (string) ($activity->template_terms ?? ''),
+            ])
+            ->values()
+            ->all();
+    }
+
     public function checkCodes(array $codes): array
     {
         $duplicates = DB::table('voters')

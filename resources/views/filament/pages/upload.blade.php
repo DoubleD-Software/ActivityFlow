@@ -178,6 +178,13 @@
                 >
                     Download template
                 </button>
+                <button
+                    type="button"
+                    class="fi-btn fi-btn-secondary"
+                    @click="downloadCurrentActivities"
+                >
+                    Download current activities
+                </button>
             </div>
             <div x-show="activityImportCount || activityImportSkipped" class="space-y-1">
                 <p><strong>Valid rows:</strong> <span x-text="activityImportCount"></span></p>

@@ -296,6 +296,20 @@ window.uploadManager = function ($wire, options = {}) {
             XLSX.writeFile(workbook, 'activity_import_template.xlsx');
         },
 
+        async downloadCurrentActivities() {
+            const rows = await $wire.getActivityExportRows();
+            const data = [
+                ACTIVITY_COLUMNS.map(column => column.label),
+                ...rows.map(row => ACTIVITY_COLUMNS.map(column => row[column.key] ?? '')),
+            ];
+
+            const worksheet = XLSX.utils.aoa_to_sheet(data);
+            worksheet['!cols'] = autoFitCols(data);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Activities');
+            XLSX.writeFile(workbook, 'activities_current.xlsx');
+        },
+
         async upload() {
             this.checking = true;
 

@@ -25,7 +25,8 @@
                     return;
                 }
 
-                const { generateSepaQrSvg } = await import(@js($qrModule));
+                const sepaQrModule = await import(@js($qrModule));
+                const generateSepaQrSvg = sepaQrModule.generateSepaQrSvg ?? sepaQrModule.default ?? window.generateSepaQrSvg;
                 this.qrSvg = await generateSepaQrSvg(
                     @js($qrPayload['iban']),
                     @js($qrPayload['bic']),

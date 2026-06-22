@@ -27,3 +27,9 @@ export async function generateSepaQrSvg(iban, bic, holder, amount, remittance) {
         errorCorrectionLevel: 'M',
     });
 }
+
+if (typeof window !== 'undefined') {
+    window.generateSepaQrSvg = generateSepaQrSvg;
+}
+
+export default generateSepaQrSvg;

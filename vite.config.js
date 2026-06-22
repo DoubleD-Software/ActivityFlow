@@ -12,6 +12,7 @@ export default defineConfig({
                 'resources/js/statistics.js',
                 'resources/js/consent-scanner.js',
                 'resources/js/pdf.js',
+                'resources/js/sepa-qr.js',
                 'resources/js/code-pattern.js',
                 'resources/css/filament/admin/theme.css',
             ],

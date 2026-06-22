@@ -2,6 +2,7 @@
 
 use App\Enums\PhaseEnum;
 use App\Models\Voter;
+use App\Settings\BankSettings;
 use App\Settings\GeneralSettings;
 use App\Settings\RepresentativeSettings;
 use App\Support\Translations;
@@ -14,6 +15,7 @@ state([
     'phase_1_price' => app(GeneralSettings::class)->phase_1_price,
     'just_voted' => false,
     'had_questions' => false,
+    'payment' => null,
 ]);
 
 mount(function () {
@@ -23,7 +25,7 @@ mount(function () {
     $voter = Voter::where('code', session('code'))
         ->with(['priorities' => function ($query) {
             $query->orderBy('priority');
-        }, 'priorities.activity'])
+        }, 'priorities.activity', 'finalPriority.activity'])
         ->first();
     if (!$voter) {
         session()->flush();
@@ -35,6 +37,30 @@ mount(function () {
     $this->voter = $voter;
     $this->just_voted = (bool) session()->pull('just_voted', false);
     $this->had_questions = !empty(session('activity_answers', []));
+
+    $paymentAmount = null;
+
+    if (in_array($this->phase, [PhaseEnum::Phase1, PhaseEnum::Tallying], true) && (float) $this->phase_1_price > 0) {
+        $paymentAmount = (float) $this->phase_1_price;
+    } elseif ($this->phase === PhaseEnum::Phase2 && $voter->finalPriority) {
+        $activityPrice = (float) $voter->finalPriority->calculateActivityPrice();
+        $paymentAmount = $activityPrice > 0
+            ? $activityPrice
+            : ((float) $this->phase_1_price > 0 ? (float) $this->phase_1_price : null);
+    }
+
+    if ($paymentAmount > 0) {
+        $bankSettings = app(BankSettings::class);
+        $this->payment = [
+            'paid' => !is_null($voter->paid_at),
+            'recipient' => $bankSettings->account_holder ?? '',
+            'iban' => $bankSettings->iban ?? '',
+            'bic' => $bankSettings->bic ?? '',
+            'amount' => $paymentAmount,
+            'amount_display' => number_format($paymentAmount, fmod($paymentAmount, 1.0) === 0.0 ? 0 : 2, ',', '.') . ' ' . $this->price_suffix,
+            'reference' => (string) $voter->code,
+        ];
+    }
 });
 
 ?>
@@ -70,13 +96,16 @@ mount(function () {
                 </p>
             </x-card>
         @endif
-        @if($phase_1_price > 0)
+        @if($phase_1_price > 0 && !$payment)
             <x-card shadow class="mt-3">
                 <div class="flex flex-row items-center justify-between text-lg font-semibold">
                     <p>{{ Translations::get('common.event_price') }}</p>
                     <p class="whitespace-nowrap">{{ number_format($phase_1_price) }} {{ $price_suffix }}</p>
                 </div>
             </x-card>
+        @endif
+        @if($payment)
+            <x-payment-card :payment="$payment" />
         @endif
         <x-menu-separator/>
         <p class="text-xl font-bold mb-3">{{ Translations::get('view.selected_activities') }}</p>
@@ -112,5 +141,10 @@ mount(function () {
                     {{ $parts[0] ?? '' }}<a href="mailto:{{ app(RepresentativeSettings::class)->email }}" class="underline">{{ app(RepresentativeSettings::class)->email }}</a>{{ $parts[1] ?? '' }}
                 </p>
             </x-card>
+            @if($payment)
+                <x-payment-card :payment="$payment" />
+            @endif
+    @elseif($phase == PhaseEnum::Phase2 && $payment)
+            <x-payment-card :payment="$payment" />
     @endif
 </div>

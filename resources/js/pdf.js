@@ -6,6 +6,7 @@ import QRCode from 'qrcode';
 import JsBarcode from 'jsbarcode';
 import { loadFonts } from '@myriaddreamin/typst.ts';
 import { disableDefaultFontAssets } from '@myriaddreamin/typst.ts/options.init';
+import { generateSepaQrSvg } from './sepa-qr';
 
 const STORAGE_KEY = 'votersExport';
 
@@ -279,7 +280,7 @@ window.pdfManager = function ($wire) {
             const barcodeSvg = this.generateBarcodeSvg(code);
             const hasPaymentPrice = price !== '' && price !== null && price !== undefined;
             const payQrSvg = hasPaymentPrice
-                ? await this.generateSepaQrSvg(bank.iban, bank.bic, bank.account_holder, price, code)
+                ? await generateSepaQrSvg(bank.iban, bank.bic, bank.account_holder, price, code)
                 : '';
 
             let typstSource = template
@@ -304,30 +305,6 @@ window.pdfManager = function ($wire) {
             }
 
             return typstSource;
-        },
-
-        async generateSepaQrSvg(iban, bic, holder, amount, remittance) {
-            const cleanIban = (iban ?? '').replace(/\s+/g, '');
-            const cleanBic = (bic ?? '').replace(/\s+/g, '');
-            const cleanHolder = (holder ?? '').trim();
-            const cleanRef = (remittance ?? '').toString().trim().slice(0, 140);
-            const amountNum = typeof amount === 'number' ? amount : parseFloat(amount);
-            const amountText = Number.isFinite(amountNum) ? amountNum.toFixed(2) : '';
-            const payload = [
-                'BCD',
-                '001',
-                '1',
-                'SCT',
-                cleanBic,
-                cleanHolder,
-                cleanIban,
-                amountText ? `EUR${amountText}` : '',
-                '',
-                '',
-                cleanRef,
-                '',
-            ].join('\n');
-            return QRCode.toString(payload, { type: 'svg', errorCorrectionLevel: 'M' });
         },
 
         generateBarcodeSvg(code) {

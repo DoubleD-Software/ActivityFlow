@@ -16,6 +16,7 @@ state([
     'just_voted' => false,
     'had_questions' => false,
     'payment' => null,
+    'show_priority_prices' => false,
 ]);
 
 mount(function () {
@@ -37,6 +38,7 @@ mount(function () {
     $this->voter = $voter;
     $this->just_voted = (bool) session()->pull('just_voted', false);
     $this->had_questions = !empty(session('activity_answers', []));
+    $this->show_priority_prices = $voter->priorities->contains(fn ($priority) => $priority->calculateActivityPrice() > 0);
 
     $paymentAmount = null;
 
@@ -114,7 +116,9 @@ mount(function () {
                 <x-card shadow>
                     <div class="flex flex-row justify-between text-lg font-semibold">
                         <p>{{ $loop->iteration }}. {{ $priority->activity->name }}</p>
-                        <p>≈ {{ number_format($priority->calculateActivityPrice()) }} {{ $price_suffix }}</p>
+                        @if($show_priority_prices)
+                            <p>≈ {{ number_format($priority->calculateActivityPrice()) }} {{ $price_suffix }}</p>
+                        @endif
                     </div>
                     @if($priority->activity->description)
                         <x-menu-separator/>

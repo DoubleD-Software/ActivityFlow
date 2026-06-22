@@ -70,10 +70,13 @@
                 type="button"
                 class="mt-3 text-sm font-medium underline"
                 @click="toggleQr"
-                x-text="open ? @js(\App\Support\Translations::get('view.payment_hide_qr')) : @js(\App\Support\Translations::get('view.payment_show_qr'))"
-            ></button>
+            >
+                <span x-text="open ? @js(\App\Support\Translations::get('view.payment_hide_qr')) : @js(\App\Support\Translations::get('view.payment_show_qr'))">
+                    {{ \App\Support\Translations::get('view.payment_show_qr') }}
+                </span>
+            </button>
 
-            <div x-show="open" class="mt-3 flex justify-center">
+            <div x-cloak x-show="open" class="mt-3 flex justify-center">
                 <div x-html="qrSvg" class="[&>svg]:h-70 [&>svg]:w-70"></div>
             </div>
         @endunless

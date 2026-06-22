@@ -16,6 +16,7 @@ state([
     'price_suffix' => app(GeneralSettings::class)->price_suffix,
     'phase_1_price' => app(GeneralSettings::class)->phase_1_price,
     'code' => session('code'),
+    'show_activity_prices' => false,
 ]);
 
 $clearAnswerError = fn(int $priority) => $this->resetErrorBag("priorities.$priority");
@@ -68,6 +69,7 @@ $save = function () {
 mount(function () {
     session()->remove('priorities');
     session()->remove('activity_answers');
+    $this->show_activity_prices = $this->activities->contains(fn ($activity) => (float) $activity->base_price > 0);
 });
 
 ?>
@@ -96,9 +98,11 @@ mount(function () {
                 <x-card shadow>
                     <div class="flex flex-row justify-between text-lg font-semibold">
                         <p>{{ $activity->name }}</p>
-                        <p>
-                            ≈ {{ number_format($activity->base_price) }}{{ $price_suffix }}
-                        </p>
+                        @if($show_activity_prices)
+                            <p>
+                                ≈ {{ number_format($activity->base_price) }}{{ $price_suffix }}
+                            </p>
+                        @endif
                     </div>
                     @if($activity->description)
                         <x-menu-separator/>

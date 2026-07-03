@@ -122,6 +122,7 @@ $back = function () use ($answerCount) {
     <p class="mb-6 whitespace-pre-line">{{ $generalTerms }}</p>
     @if($activities->isNotEmpty())
         <div class="mb-4 space-y-4">
+            <p class="text-md font-bold">{{ Translations::get('terms.activity_heading') }}</p>
             @foreach($activities as $activity)
                 <div>
                     <p class="font-semibold">{{ $loop->iteration }}. {{ $activity->name }}</p>

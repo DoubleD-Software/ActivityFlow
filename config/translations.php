@@ -199,6 +199,12 @@ return [
             'DE' => 'Allgemeine Bedingungen',
             'EN' => 'General terms',
         ],
+        'terms.activity_heading' => [
+            'group' => 'Terms',
+            'description' => 'Heading for activity-specific terms.',
+            'DE' => 'Aktivitätsspezifische Bedingungen',
+            'EN' => 'Activity-specific terms',
+        ],
         'terms.none' => [
             'group' => 'Terms',
             'description' => 'Message when an activity has no additional terms.',

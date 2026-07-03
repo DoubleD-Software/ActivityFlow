@@ -19,6 +19,7 @@ $activities = Activity::whereIn('id', $priorityIds)
     ->get()
     ->sortBy(fn($activity) => array_search($activity->id, $priorityIds))
     ->values();
+$hasActivityTerms = $activities->contains(fn($activity) => filled($activity->terms));
 $answerCount = $activities->filter(fn($a) => $a->fields->isNotEmpty())->count();
 $priorityCount = app(GeneralSettings::class)->priority_count;
 
@@ -27,6 +28,7 @@ state([
     'activities' => $activities,
     'accepted_terms' => false,
     'has_questions' => $answerCount > 0,
+    'has_activity_terms' => $hasActivityTerms,
 ]);
 
 $save = function () use ($answerCount, $answers, $priorityIds) {
@@ -125,7 +127,7 @@ $back = function () use ($answerCount) {
                     <p class="font-semibold">{{ $loop->iteration }}. {{ $activity->name }}</p>
                     @if($activity->terms)
                         <p class="whitespace-pre-line">{{ $activity->terms }}</p>
-                    @else
+                    @elseif($has_activity_terms)
                         <p>{{ Translations::get('terms.none') }}</p>
                     @endif
                 </div>

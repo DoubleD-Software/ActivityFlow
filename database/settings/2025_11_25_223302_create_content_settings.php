@@ -6,6 +6,7 @@ return new class extends SettingsMigration
 {
     public function up(): void
     {
+        $this->migrator->add('content.info_file');
         $this->migrator->add('content.general_terms', 'These are the general terms.');
         $this->migrator->add('content.phase_1_generator', 'PDF Generator for Phase 1');
         $this->migrator->add('content.phase_2_generator', 'PDF Generator for Phase 2');

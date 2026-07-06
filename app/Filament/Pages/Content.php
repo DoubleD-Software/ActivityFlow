@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Settings\ContentSettings;
 use BackedEnum;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Textarea;
 use Filament\Pages\SettingsPage;
 use Filament\Schemas\Schema;
@@ -20,6 +21,11 @@ class Content extends SettingsPage
     {
         return $schema
             ->components([
+                FileUpload::make('info_file')
+                    ->disk('public')
+                    ->directory('activities')
+                    ->acceptedFileTypes(['application/pdf'])
+                    ->nullable(),
                 Textarea::make('general_terms')
                     ->helperText('General terms and conditions displayed alongside activity specific ones when voting.')
                     ->autosize()

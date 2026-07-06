@@ -145,6 +145,12 @@ return [
             'DE' => 'Keine Aktivitäten gefunden.',
             'EN' => 'No activities found.',
         ],
+        'selection.info_file_label' => [
+            'group' => 'Selection',
+            'description' => 'Label for the global information file.',
+            'DE' => 'Informationen',
+            'EN' => 'Information',
+        ],
         'fields.heading' => [
             'group' => 'Fields',
             'description' => 'Heading above additional activity questions.',

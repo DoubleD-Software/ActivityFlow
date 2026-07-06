@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Activity;
+use App\Settings\ContentSettings;
 use App\Settings\GeneralSettings;
 use App\Support\Translations;
 use function Livewire\Volt\{mount, state};
@@ -17,6 +18,7 @@ state([
     'phase_1_price' => app(GeneralSettings::class)->phase_1_price,
     'code' => session('code'),
     'show_activity_prices' => false,
+    'info_file' => app(ContentSettings::class)->info_file,
 ]);
 
 $clearAnswerError = fn(int $priority) => $this->resetErrorBag("priorities.$priority");
@@ -69,13 +71,13 @@ $save = function () {
 mount(function () {
     session()->remove('priorities');
     session()->remove('activity_answers');
-    $this->show_activity_prices = $this->activities->contains(fn ($activity) => (float) $activity->base_price > 0);
+    $this->show_activity_prices = $this->activities->contains(fn($activity) => (float)$activity->base_price > 0);
 });
 
 ?>
 
 <div>
-    <x-flow-progress step="selection" />
+    <x-flow-progress step="selection"/>
 
     <x-card class="border-primary border" shadow>
         <p>
@@ -87,6 +89,18 @@ mount(function () {
             <div class="flex flex-row justify-between text-lg font-semibold">
                 <p>{{ Translations::get('common.event_price') }}</p>
                 <p>{{ number_format($phase_1_price) }} {{ $price_suffix }}</p>
+            </div>
+        </x-card>
+    @endif
+    @if($info_file)
+        <x-card shadow class="mt-3">
+            <div class="flex flex-row justify-between text-lg font-semibold">
+                <p>{{ Translations::get('selection.info_file_label') }}</p>
+                <div class="flex flex-row items-center gap-1">
+                    <x-icon name="o-arrow-top-right-on-square"/>
+                    <a target="_blank" class="underline text-sm"
+                       href="/storage/{{ $info_file }}">{{ Translations::get('selection.info_file') }}</a>
+                </div>
             </div>
         </x-card>
     @endif
@@ -111,8 +125,9 @@ mount(function () {
                     @if($activity->info_file)
                         <x-menu-separator/>
                         <div class="flex flex-row items-center gap-1">
-                            <x-icon name="o-arrow-top-right-on-square" />
-                            <a target="_blank" class="underline text-sm" href="/storage/{{ $activity->info_file }}">{{ Translations::get('selection.info_file') }}</a>
+                            <x-icon name="o-arrow-top-right-on-square"/>
+                            <a target="_blank" class="underline text-sm"
+                               href="/storage/{{ $activity->info_file }}">{{ Translations::get('selection.info_file') }}</a>
                         </div>
                     @endif
                 </x-card>
@@ -149,7 +164,8 @@ mount(function () {
             @endif
         @endforeach
         <x-slot:actions>
-            <x-button icon="o-arrow-right" label="{{ Translations::get('common.next') }}" class="btn-primary" type="submit" spinner="save"/>
+            <x-button icon="o-arrow-right" label="{{ Translations::get('common.next') }}" class="btn-primary"
+                      type="submit" spinner="save"/>
         </x-slot:actions>
     </x-form>
 </div>

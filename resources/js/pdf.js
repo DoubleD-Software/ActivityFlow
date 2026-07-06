@@ -283,25 +283,30 @@ window.pdfManager = function ($wire) {
                 ? await generateSepaQrSvg(bank.iban, bank.bic, bank.account_holder, price, code)
                 : '';
 
-            let typstSource = template
-                .replace(/{{\s*qr\s*}}/g, this.svgToTypstBytes(svg))
-                .replace(/{{\s*id_barcode\s*}}/g, this.svgToTypstBytes(barcodeSvg))
-                .replace(/{{\s*end\s*}}/g, phaseEnd ?? '')
-                .replace(/{{\s*email\s*}}/g, representativeEmail.toString().trim().replace(/@/g, '\\@') ?? '')
-                .replace(/{{\s*name\s*}}/g, person.name ?? '')
-                .replace(/{{\s*class\s*}}/g, person.class ?? '')
-                .replace(/{{\s*code\s*}}/g, code)
-                .replace(/{{\s*iban\s*}}/g, bank.iban ?? '')
-                .replace(/{{\s*bic\s*}}/g, bank.bic ?? '')
-                .replace(/{{\s*account_holder\s*}}/g, bank.account_holder ?? '')
-                .replace(/{{\s*price\s*}}/g, hasPaymentPrice ? String(price) : '')
-                .replace(/{{\s*price_suffix\s*}}/g, priceSuffix ?? '')
-                .replace(/{{\s*pay_qr\s*}}/g, payQrSvg ? this.svgToTypstBytes(payQrSvg) : '');
+            const replacements = {
+                qr: this.svgToTypstBytes(svg),
+                id_barcode: this.svgToTypstBytes(barcodeSvg),
+                end: this.escapeTypstText(phaseEnd ?? ''),
+                email: this.escapeTypstText(representativeEmail?.toString().trim() ?? ''),
+                name: this.escapeTypstText(person.name ?? ''),
+                class: this.escapeTypstText(person.class ?? ''),
+                code: this.escapeTypstText(code),
+                iban: this.escapeTypstText(bank.iban ?? ''),
+                bic: this.escapeTypstText(bank.bic ?? ''),
+                account_holder: this.escapeTypstText(bank.account_holder ?? ''),
+                price: this.escapeTypstText(hasPaymentPrice ? String(price) : ''),
+                price_suffix: this.escapeTypstText(priceSuffix ?? ''),
+                pay_qr: payQrSvg ? this.svgToTypstBytes(payQrSvg) : '',
+            };
+
+            let typstSource = this.replaceTypstPlaceholders(template, replacements);
+
             if (isPhase2) {
-                typstSource = typstSource
-                    .replace(/{{\s*activity\s*}}/g, activityInfo.name ?? '')
-                    .replace(/{{\s*description\s*}}/g, activityInfo.description ?? '')
-                    .replace(/{{\s*terms\s*}}/g, activityInfo.terms ?? '');
+                typstSource = this.replaceTypstPlaceholders(typstSource, {
+                    activity: this.escapeTypstText(activityInfo.name ?? ''),
+                    description: this.escapeTypstText(activityInfo.description ?? ''),
+                    terms: this.escapeTypstText(activityInfo.terms ?? ''),
+                });
             }
 
             return typstSource;
@@ -319,7 +324,19 @@ window.pdfManager = function ($wire) {
 
         svgToTypstBytes(svg) {
             const raw = svg ? svg.toString() : '';
-            return "bytes(\"" + raw.replace(/"/g, '\\"').replace(/(\r\n|\n|\r)/gm, "") + "\")";
+            return "bytes(\"" + raw.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/(\r\n|\n|\r)/gm, "") + "\")";
+        },
+
+        escapeTypstText(value) {
+            return String(value ?? '').replace(/[\\#\[\]$*_`@]/g, '\\$&');
+        },
+
+        replaceTypstPlaceholders(source, replacements) {
+            let result = source;
+            for (const [key, value] of Object.entries(replacements)) {
+                result = result.replace(new RegExp(`{{\\s*${key}\\s*}}`, 'g'), () => value);
+            }
+            return result;
         },
 
         downloadBlob(blob, filename) {

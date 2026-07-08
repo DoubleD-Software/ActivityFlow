@@ -46,11 +46,9 @@
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <p class="font-semibold" x-text="generationLabel"></p>
-                        <p class="text-gray-600 dark:text-gray-300" x-text="generationStatus"></p>
                     </div>
                     <div class="text-right text-gray-600 dark:text-gray-300">
                         <p x-text="generationActive ? 'Running' : (generationError ? 'Failed' : 'Done')"></p>
-                        <p x-text="generationElapsedText()"></p>
                     </div>
                 </div>
                 <div x-show="generationVoterTotal > 0 || generationClassTotal > 0" class="mt-3">
@@ -66,7 +64,6 @@
                         ></div>
                     </div>
                 </div>
-                <p x-show="generationDetail" class="mt-2 text-gray-600 dark:text-gray-300" x-text="generationDetail"></p>
                 <p x-show="generationError" class="mt-2 whitespace-pre-wrap text-danger-600" x-text="generationError"></p>
             </div>
         </section>

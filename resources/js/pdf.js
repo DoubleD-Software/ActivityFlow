@@ -20,16 +20,11 @@ window.pdfManager = function ($wire) {
         pdfError: '',
         generationActive: false,
         generationLabel: '',
-        generationStatus: '',
-        generationDetail: '',
         generationError: '',
-        generationStartedAt: null,
-        generationElapsedMs: 0,
         generationVoterCurrent: 0,
         generationVoterTotal: 0,
         generationClassCurrent: 0,
         generationClassTotal: 0,
-        generationTimer: null,
         activities: [],
         debugActivitySelection: '__phase1',
         debugExportSource: false,
@@ -112,7 +107,6 @@ window.pdfManager = function ($wire) {
             this.beginGeneration(`${isPhase2 ? 'Phase 2' : 'Phase 1'} PDF generation`);
 
             try {
-                this.updateGeneration('Loading template and settings...');
                 const template = isPhase2
                     ? await $wire.getPhase2Template()
                     : await $wire.getPhase1Template();
@@ -145,7 +139,6 @@ window.pdfManager = function ($wire) {
 
                 let phase2Data = {};
                 if (isPhase2) {
-                    this.updateGeneration('Loading assigned activities...');
                     const targetCodes = targetClasses.flatMap(cls => (byClass[cls] ?? []).map(v => v.code));
                     const res = await $wire.getPhase2PdfData(targetCodes);
                     if (!res || res.status !== 'ok') {
@@ -180,12 +173,9 @@ window.pdfManager = function ($wire) {
                     const { cls, people } = classJobs[classIndex];
                     const pdfBuffers = [];
                     this.setGenerationProgress(processedPeople, totalPeople, classIndex + 1, classJobs.length);
-                    this.updateGeneration(`Preparing ${cls}...`, `${people.length} voter PDF(s)`);
 
                     for (const person of people) {
                         const code = person.code ?? '';
-                        const label = person.name ? `${person.name} (${code})` : code;
-                        this.updateGeneration(`Compiling ${label}...`, `Class ${cls}`);
                         const activityInfo = isPhase2 ? phase2Data[code]?.activity ?? {} : {};
                         const price = isPhase2 ? (phase2Data[code]?.price ?? '') : phase1Price;
                         const typstSource = await this.buildTypstSourceForPerson({
@@ -207,40 +197,31 @@ window.pdfManager = function ($wire) {
                         this.setGenerationProgress(processedPeople, totalPeople, classIndex + 1, classJobs.length);
                     }
 
-                    this.updateGeneration(`Merging ${cls}...`, `${pdfBuffers.length} generated PDF(s)`);
                     const merged = await PDFDocument.create();
-                    let pageCount = 0;
 
                     for (const buf of pdfBuffers) {
                         const src = await PDFDocument.load(buf);
                         const pages = await merged.copyPages(src, src.getPageIndices());
-                        pageCount += pages.length;
                         pages.forEach(p => merged.addPage(p));
                     }
 
                     const finalBytes = await merged.save();
                     const safeClass = (cls || 'Unknown').replace(/[^A-Za-z0-9_-]+/g, '_');
                     const filename = `${isPhase2 ? 'phase2' : 'phase1'}_${safeClass}.pdf`;
-                    const detail = `${pageCount} page(s), ${this.formatBytes(finalBytes.byteLength)}`;
-
                     if (shouldZip) {
-                        this.updateGeneration(`Adding ${filename} to ZIP...`, detail);
                         zipEntries.push({ name: filename, data: finalBytes });
                     } else {
-                        this.updateGeneration(`Downloading ${filename}...`, detail);
                         this.downloadBlob(new Blob([finalBytes], { type: 'application/octet-stream' }), filename);
                     }
                 }
 
                 if (shouldZip) {
                     const zipFilename = `${isPhase2 ? 'phase2' : 'phase1'}_all_classes.zip`;
-                    this.updateGeneration(`Creating ${zipFilename}...`, `${zipEntries.length} PDF file(s)`);
                     const zipBlob = this.createZipBlob(zipEntries);
-                    this.updateGeneration(`Downloading ${zipFilename}...`, this.formatBytes(zipBlob.size));
                     this.downloadBlob(zipBlob, zipFilename);
-                    this.finishGeneration('PDF generation complete.', `${zipEntries.length} class PDF(s) exported as ZIP.`);
+                    this.finishGeneration();
                 } else {
-                    this.finishGeneration('PDF generation complete.', '1 PDF downloaded.');
+                    this.finishGeneration();
                 }
             } catch (error) {
                 const message = this.formatGenerationError(error);
@@ -261,7 +242,6 @@ window.pdfManager = function ($wire) {
                     throw new Error('Please select an activity for Phase 2.');
                 }
 
-                this.updateGeneration('Loading debug template and settings...');
                 const template = isPhase1
                     ? await $wire.getPhase1Template()
                     : await $wire.getPhase2Template();
@@ -280,7 +260,6 @@ window.pdfManager = function ($wire) {
 
                 let activityInfo = { name: '', description: '', terms: '', base_price: null };
                 if (!isPhase1) {
-                    this.updateGeneration('Loading activity details...');
                     const res = await $wire.getActivityDebugInfo(activityId);
                     if (!res || res.status !== 'ok' || !res.activity) {
                         throw new Error(res?.message ?? 'Unexpected response while loading activity details.');
@@ -294,7 +273,6 @@ window.pdfManager = function ($wire) {
                     code: 'ABC123',
                 };
 
-                this.updateGeneration('Building Typst source...');
                 const price = isPhase1 ? phase1Price : (activityInfo.base_price ?? '');
                 const typstSource = await this.buildTypstSourceForPerson({
                     template,
@@ -312,18 +290,15 @@ window.pdfManager = function ($wire) {
                 const safeName = (activityInfo.name || 'activity').replace(/[^A-Za-z0-9_-]+/g, '_');
                 if (this.debugExportSource) {
                     const sourceFilename = isPhase1 ? 'debug_phase1.typ' : `debug_phase2_${safeName}.typ`;
-                    this.updateGeneration(`Downloading ${sourceFilename}...`, `${this.formatBytes(new Blob([typstSource]).size)} Typst source`);
                     this.downloadTypstSource(typstSource, sourceFilename);
                 }
 
-                this.updateGeneration('Compiling debug PDF...');
                 const pdfData = await $typst.pdf({ mainContent: typstSource });
                 const blob = new Blob([pdfData], { type: 'application/octet-stream' });
                 const filename = isPhase1 ? 'debug_phase1.pdf' : `debug_phase2_${safeName}.pdf`;
-                this.updateGeneration(`Downloading ${filename}...`, this.formatBytes(blob.size));
                 this.downloadBlob(blob, filename);
                 this.debugStatus = this.debugExportSource ? 'PDF & Typst source exported.' : 'PDF generated.';
-                this.finishGeneration(this.debugStatus);
+                this.finishGeneration();
             } catch (error) {
                 const message = this.formatGenerationError(error);
                 this.debugError = message;
@@ -410,23 +385,11 @@ window.pdfManager = function ($wire) {
         beginGeneration(label) {
             this.generationActive = true;
             this.generationLabel = label;
-            this.generationStatus = 'Starting...';
-            this.generationDetail = '';
             this.generationError = '';
-            this.generationStartedAt = Date.now();
-            this.generationElapsedMs = 0;
             this.generationVoterCurrent = 0;
             this.generationVoterTotal = 0;
             this.generationClassCurrent = 0;
             this.generationClassTotal = 0;
-            window.clearInterval(this.generationTimer);
-            this.generationTimer = window.setInterval(() => this.refreshGenerationElapsed(), 250);
-        },
-
-        updateGeneration(status, detail = '') {
-            this.generationStatus = status;
-            this.generationDetail = detail;
-            this.refreshGenerationElapsed();
         },
 
         setGenerationProgress(voterCurrent, voterTotal, classCurrent, classTotal) {
@@ -434,48 +397,20 @@ window.pdfManager = function ($wire) {
             this.generationVoterTotal = voterTotal;
             this.generationClassCurrent = classCurrent;
             this.generationClassTotal = classTotal;
-            this.refreshGenerationElapsed();
         },
 
-        finishGeneration(status, detail = '') {
-            this.updateGeneration(status, detail);
+        finishGeneration() {
             this.generationActive = false;
-            window.clearInterval(this.generationTimer);
         },
 
         failGeneration(message) {
             this.generationError = message;
-            this.updateGeneration('PDF generation failed.');
             this.generationActive = false;
-            window.clearInterval(this.generationTimer);
-        },
-
-        refreshGenerationElapsed() {
-            this.generationElapsedMs = this.generationStartedAt ? Date.now() - this.generationStartedAt : 0;
         },
 
         generationProgressPercent() {
             if (!this.generationVoterTotal) return 0;
             return Math.round((this.generationVoterCurrent / this.generationVoterTotal) * 100);
-        },
-
-        generationElapsedText() {
-            const totalSeconds = Math.max(0, Math.floor(this.generationElapsedMs / 1000));
-            const minutes = Math.floor(totalSeconds / 60);
-            const seconds = totalSeconds % 60;
-            return minutes ? `${minutes}m ${seconds.toString().padStart(2, '0')}s` : `${seconds}s`;
-        },
-
-        formatBytes(bytes) {
-            if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-            const units = ['B', 'KB', 'MB'];
-            let value = bytes;
-            let index = 0;
-            while (value >= 1024 && index < units.length - 1) {
-                value /= 1024;
-                index += 1;
-            }
-            return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
         },
 
         formatGenerationError(error) {

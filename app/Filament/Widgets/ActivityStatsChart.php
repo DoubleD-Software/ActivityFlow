@@ -34,30 +34,10 @@ class ActivityStatsChart extends ChartWidget
             ->get();
 
         if ($rows->isEmpty()) {
-            return [
-                'datasets' => [[
-                    'data' => [1],
-                    'backgroundColor' => ['#9CA3AF'],
-                    'borderWidth' => 0,
-                ]],
-                'labels' => ['No votes yet'],
-            ];
+            return $this->emptyActivityChartData('No votes yet');
         }
 
-        $labels = $rows->pluck('name')->all();
-        $data = $rows->pluck('cnt')->map(fn ($v) => (int) $v)->all();
-        $colors = $rows->pluck('id')->map(
-            fn ($id) => $this->colorForId((int) $id)
-        )->all();
-
-        return [
-            'datasets' => [[
-                'data' => $data,
-                'backgroundColor' => $colors,
-                'borderWidth' => 0,
-            ]],
-            'labels' => $labels,
-        ];
+        return $this->activityRowsToChartData($rows);
     }
 
     protected function colorForId(int $id): string

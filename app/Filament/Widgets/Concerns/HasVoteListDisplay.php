@@ -4,6 +4,32 @@ namespace App\Filament\Widgets\Concerns;
 
 trait HasVoteListDisplay
 {
+    protected function activityRowsToChartData($rows): array
+    {
+        return [
+            'datasets' => [[
+                'data' => $rows->pluck('cnt')->map(fn ($value) => (int) $value)->all(),
+                'backgroundColor' => $rows->pluck('id')->map(
+                    fn ($id) => $this->colorForId((int) $id)
+                )->all(),
+                'borderWidth' => 0,
+            ]],
+            'labels' => $rows->pluck('name')->all(),
+        ];
+    }
+
+    protected function emptyActivityChartData(string $label): array
+    {
+        return [
+            'datasets' => [[
+                'data' => [1],
+                'backgroundColor' => ['#9CA3AF'],
+                'borderWidth' => 0,
+            ]],
+            'labels' => [$label],
+        ];
+    }
+
     public function getVoteListRows(): array
     {
         $data = $this->getCachedData();

@@ -12,6 +12,7 @@ use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\View;
 
 class Dashboard extends BaseDashboard
 {
@@ -23,10 +24,15 @@ class Dashboard extends BaseDashboard
                     ->schema(fn (): array => $this->getWidgetsSchemaComponents(
                         $this->getOverviewWidgets()
                     )),
-                Text::make('General statistics')
-                    ->size('lg')
-                    ->color('secondary')
-                    ->weight('bold'),
+                Grid::make([
+                    'default' => 2,
+                ])->schema([
+                        Text::make('General statistics')
+                            ->size('lg')
+                            ->color('secondary')
+                            ->weight('bold'),
+                        View::make('filament.dashboard.statistic-display-toggle'),
+                    ]),
                 Grid::make($this->getColumns())
                     ->schema(fn (): array => $this->getWidgetsSchemaComponents(
                         $this->getGeneralStatisticsWidgets()

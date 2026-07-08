@@ -2,12 +2,17 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\HasVoteListDisplay;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\DB;
 
 class ActivityStatsChart extends ChartWidget
 {
+    use HasVoteListDisplay;
+
     protected ?string $pollingInterval = null;
+
+    protected string $view = 'filament.widgets.vote-distribution-chart';
 
     public int $priority = 0;
 
@@ -27,6 +32,17 @@ class ActivityStatsChart extends ChartWidget
             ->groupBy('activities.id', 'activities.name')
             ->orderBy('activities.name')
             ->get();
+
+        if ($rows->isEmpty()) {
+            return [
+                'datasets' => [[
+                    'data' => [1],
+                    'backgroundColor' => ['#9CA3AF'],
+                    'borderWidth' => 0,
+                ]],
+                'labels' => ['No votes yet'],
+            ];
+        }
 
         $labels = $rows->pluck('name')->all();
         $data = $rows->pluck('cnt')->map(fn ($v) => (int) $v)->all();

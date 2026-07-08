@@ -2,12 +2,17 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\HasVoteListDisplay;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\DB;
 
 class FinalDistributionChart extends ChartWidget
 {
+    use HasVoteListDisplay;
+
     protected ?string $pollingInterval = null;
+
+    protected string $view = 'filament.widgets.vote-distribution-chart';
 
     public function getHeading(): ?string
     {

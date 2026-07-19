@@ -2,8 +2,7 @@
 
 namespace App\Filament\Pages;
 
-use App\Enums\ActivityFieldType;
-use App\Settings\GeneralSettings;
+use App\Services\Distribution\PriorityDistributionService;
 use Filament\Actions\Action;
 use Filament\Schemas\Components\Actions as SchemaActions;
 use Filament\Schemas\Components\Grid;
@@ -80,6 +79,15 @@ class DataManagement extends Page
             ->icon('heroicon-m-arrow-path')
             ->size(Size::Large)
             ->form([
+                Select::make('distribution_strategy')
+                    ->label('Distribution strategy')
+                    ->options([
+                        PriorityDistributionService::STRATEGY_OPTIMIZED => 'Balanced priority matching',
+                        PriorityDistributionService::STRATEGY_SEQUENTIAL => 'First-come randomized',
+                    ])
+                    ->default(PriorityDistributionService::STRATEGY_OPTIMIZED)
+                    ->native(false)
+                    ->required(),
                 Toggle::make('any_fallback_activity')
                     ->label('Any fallback activity')
                     ->helperText('Use any activity with available capacity as a fallback.')
@@ -93,6 +101,7 @@ class DataManagement extends Page
                     ->visible(fn (Get $get): bool => ! $get('any_fallback_activity')),
             ])
             ->action(function (array $data): void {
+                $strategy = (string) ($data['distribution_strategy'] ?? PriorityDistributionService::STRATEGY_OPTIMIZED);
                 $anyFallbackActivity = (bool) ($data['any_fallback_activity'] ?? false);
                 $activityIds = array_values(array_filter(array_map(
                     'intval',
@@ -106,7 +115,7 @@ class DataManagement extends Page
                     return;
                 }
 
-                $res = $this->distributePriorities($activityIds, $anyFallbackActivity);
+                $res = $this->distributePriorities($activityIds, $anyFallbackActivity, $strategy);
                 if (!is_array($res) || ($res['status'] ?? 'error') !== 'ok') {
                     $message = $res['message'] ?? 'Unexpected response while distributing priorities.';
                     Notification::make()
@@ -124,6 +133,12 @@ class DataManagement extends Page
                 if ($skipped > 0) {
                     $message .= " Skipped (already assigned): {$skipped}.";
                 }
+                $message .= sprintf(
+                    ' Voters receiving one of their selected priorities: %.1f%% (%d/%d).',
+                    $res['percentage'],
+                    $res['selected'],
+                    $res['voted']
+                );
                 $failedCodes = $res['failedCodes'] ?? [];
                 if (is_array($failedCodes) && count($failedCodes) > 0) {
                     $list = array_slice($failedCodes, 0, 10);
@@ -275,292 +290,16 @@ class DataManagement extends Page
             });
     }
 
-
-    public function distributePriorities(int|array|null $fallbackActivityIds = null, bool $anyFallbackActivity = false): array
+    public function distributePriorities(
+        int|array|null $fallbackActivityIds = null,
+        bool $anyFallbackActivity = false,
+        string $strategy = PriorityDistributionService::STRATEGY_SEQUENTIAL
+    ): array
     {
-        $fallbackActivityIds = is_array($fallbackActivityIds)
-            ? $fallbackActivityIds
-            : [$fallbackActivityIds];
-        $fallbackActivityIds = array_values(array_unique(array_filter(
-            array_map('intval', $fallbackActivityIds),
-            fn (int $activityId): bool => $activityId > 0
-        )));
-
-        if ($anyFallbackActivity) {
-            $fallbackActivityIds = DB::table('activities')->pluck('id')->all();
-        } else {
-            $fallbackActivityIds = DB::table('activities')
-                ->whereIn('id', $fallbackActivityIds)
-                ->pluck('id')
-                ->all();
-        }
-        $fallbackActivityIds = array_map('intval', $fallbackActivityIds);
-
-        if (empty($fallbackActivityIds)) {
-            return ['status' => 'error', 'message' => 'At least one fallback activity must be selected.'];
-        }
-
-        $phase1End = app(GeneralSettings::class)->phase_1_end;
-        if (!$phase1End) {
-            return ['status' => 'error', 'message' => 'Phase 1 end date is not set.'];
-        }
-
-        $phase1End = $phase1End->copy()->endOfDay();
-        $earlyVoterIds = DB::table('voters')
-            ->whereNotNull('voted_at')
-            ->where('voted_at', '<=', $phase1End)
-            ->whereNull('priority_id')
-            ->pluck('id')
-            ->all();
-        $lateVoterIds = DB::table('voters')
-            ->whereNotNull('voted_at')
-            ->where('voted_at', '>', $phase1End)
-            ->whereNull('priority_id')
-            ->pluck('id')
-            ->all();
-        $noVoteVoterIds = DB::table('voters')
-            ->whereNull('voted_at')
-            ->whereNull('priority_id')
-            ->pluck('id')
-            ->all();
-
-        shuffle($earlyVoterIds);
-        shuffle($lateVoterIds);
-        shuffle($noVoteVoterIds);
-
-        $orderedVoterIds = array_merge($earlyVoterIds, $lateVoterIds, $noVoteVoterIds);
-        $skipped = DB::table('voters')->whereNotNull('priority_id')->count();
-        if (empty($orderedVoterIds)) {
-            return [
-                'status' => 'ok',
-                'assigned' => 0,
-                'skipped' => $skipped,
-                'failed' => 0,
-                'failedCodes' => [],
-            ];
-        }
-
-        $activityCaps = [];
-        $activityCapRows = DB::table('activities')->pluck('max_participants', 'id');
-        foreach ($activityCapRows as $id => $cap) {
-            $activityCaps[(int) $id] = is_null($cap) ? null : (int) $cap;
-        }
-
-        $activityCounts = [];
-        $countRows = DB::table('voters')
-            ->join('voter_priorities', 'voter_priorities.id', '=', 'voters.priority_id')
-            ->select('voter_priorities.activity_id', DB::raw('count(*) as cnt'))
-            ->groupBy('voter_priorities.activity_id')
-            ->get();
-        foreach ($countRows as $row) {
-            $activityCounts[(int) $row->activity_id] = (int) $row->cnt;
-        }
-
-        $voterCodes = DB::table('voters')
-            ->whereIn('id', $orderedVoterIds)
-            ->pluck('code', 'id')
-            ->all();
-
-        $prioritiesByVoter = [];
-        $priorityRows = DB::table('voter_priorities')
-            ->whereIn('voter_id', $orderedVoterIds)
-            ->orderBy('voter_id')
-            ->orderBy('priority')
-            ->select('id', 'voter_id', 'activity_id', 'priority')
-            ->get();
-        foreach ($priorityRows as $row) {
-            $vid = (int) $row->voter_id;
-            if (!isset($prioritiesByVoter[$vid])) {
-                $prioritiesByVoter[$vid] = [];
-            }
-            $prioritiesByVoter[$vid][] = [
-                'id' => (int) $row->id,
-                'activity_id' => (int) $row->activity_id,
-                'priority' => (int) $row->priority,
-            ];
-        }
-
-        $fallbackFieldDefaults = [];
-        foreach ($fallbackActivityIds as $fallbackActivityId) {
-            $fallbackFieldDefaults[$fallbackActivityId] = $this->getFallbackFieldDefaults($fallbackActivityId);
-        }
-        $assigned = 0;
-        $failedCodes = [];
-        DB::transaction(function () use ($earlyVoterIds, $lateVoterIds, $noVoteVoterIds, $fallbackActivityIds, $activityCaps,
-            &$activityCounts, &$prioritiesByVoter, $voterCodes, $fallbackFieldDefaults, &$assigned, &$failedCodes
-        ): void {
-            $this->assignVotersByPriority($earlyVoterIds, true, $fallbackActivityIds, $activityCounts,
-                $activityCaps, $prioritiesByVoter, $voterCodes, $fallbackFieldDefaults, $assigned, $failedCodes
-            );
-            $this->assignVotersByPriority($lateVoterIds, true, $fallbackActivityIds, $activityCounts,
-                $activityCaps, $prioritiesByVoter, $voterCodes, $fallbackFieldDefaults, $assigned, $failedCodes
-            );
-            $this->assignVotersByPriority(
-                $noVoteVoterIds, false, $fallbackActivityIds, $activityCounts, $activityCaps,
-                $prioritiesByVoter, $voterCodes, $fallbackFieldDefaults, $assigned, $failedCodes
-            );
-        });
-
-        return [
-            'status' => 'ok',
-            'assigned' => $assigned,
-            'skipped' => $skipped,
-            'failed' => count($failedCodes),
-            'failedCodes' => $failedCodes,
-        ];
-    }
-
-    private function assignVotersByPriority(array $voterIds, bool $usePriorities, array $fallbackActivityIds,
-        array &$activityCounts, array $activityCaps, array &$prioritiesByVoter, array $voterCodes,
-        array $fallbackFieldDefaults, int &$assigned, array &$failedCodes
-    ): void {
-        foreach ($voterIds as $voterId) {
-            $voterId = (int) $voterId;
-            $selectedPriorityId = null;
-
-            if ($usePriorities) {
-                foreach ($prioritiesByVoter[$voterId] ?? [] as $priority) {
-                    $activityId = (int) ($priority['activity_id'] ?? 0);
-                    if ($activityId && $this->canAssignActivity($activityId, $activityCounts, $activityCaps)) {
-                        $selectedPriorityId = (int) $priority['id'];
-                        $activityCounts[$activityId] = ($activityCounts[$activityId] ?? 0) + 1;
-                        break;
-                    }
-                }
-            }
-
-            if (! $selectedPriorityId) {
-                $shuffledFallbackActivityIds = $fallbackActivityIds;
-                shuffle($shuffledFallbackActivityIds);
-                foreach ($shuffledFallbackActivityIds as $fallbackActivityId) {
-                    if (! $this->canAssignActivity($fallbackActivityId, $activityCounts, $activityCaps)) {
-                        continue;
-                    }
-
-                    $selectedPriorityId = $this->getOrCreateFallbackPriorityId(
-                        $voterId,
-                        $fallbackActivityId,
-                        $prioritiesByVoter,
-                        $fallbackFieldDefaults[$fallbackActivityId] ?? []
-                    );
-                    if ($selectedPriorityId) {
-                        $activityCounts[$fallbackActivityId] = ($activityCounts[$fallbackActivityId] ?? 0) + 1;
-                        break;
-                    }
-                }
-            }
-
-            if ($selectedPriorityId) {
-                DB::table('voters')
-                    ->where('id', $voterId)
-                    ->update(['priority_id' => $selectedPriorityId]);
-                $assigned++;
-            } else {
-                $failedCodes[] = (string) ($voterCodes[$voterId] ?? $voterId);
-            }
-        }
-    }
-
-    private function canAssignActivity(int $activityId, array $activityCounts, array $activityCaps): bool
-    {
-        $cap = $activityCaps[$activityId] ?? null;
-        if ($cap === null) {
-            return true;
-        }
-        if ($cap <= 0) {
-            return false;
-        }
-        return ($activityCounts[$activityId] ?? 0) < $cap;
-    }
-
-    private function getOrCreateFallbackPriorityId(
-        int $voterId,
-        int $fallbackActivityId,
-        array &$prioritiesByVoter,
-        array $fallbackFieldDefaults
-    ): ?int {
-        $current = $prioritiesByVoter[$voterId] ?? [];
-        foreach ($current as $priority) {
-            if ((int) ($priority['activity_id'] ?? 0) === $fallbackActivityId) {
-                return (int) $priority['id'];
-            }
-        }
-
-        $nextPriority = 0;
-
-        if (!empty($current)) {
-            $last = end($current);
-            $lastPriority = (int) ($last['priority'] ?? count($current) - 1);
-            $nextPriority = $lastPriority + 1;
-        }
-
-        $newId = DB::table('voter_priorities')->insertGetId([
-            'voter_id' => $voterId,
-            'activity_id' => $fallbackActivityId,
-            'priority' => $nextPriority,
-            'fallback' => true,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        if (!empty($fallbackFieldDefaults)) {
-            $this->createFallbackFieldDefaults($newId, $fallbackFieldDefaults);
-        }
-
-        $prioritiesByVoter[$voterId][] = [
-            'id' => $newId,
-            'activity_id' => $fallbackActivityId,
-            'priority' => $nextPriority,
-            'fallback' => true,
-        ];
-
-        return $newId;
-    }
-
-    private function getFallbackFieldDefaults(int $activityId): array
-    {
-        $fields = DB::table('activity_fields')
-            ->where('activity_id', $activityId)
-            ->where('type', ActivityFieldType::Select->value)
-            ->whereNotNull('default_value')
-            ->select('id', 'default_value')
-            ->get();
-
-        $defaults = [];
-        foreach ($fields as $field) {
-            $optionId = (int) $field->default_value;
-            if (!$optionId) {
-                continue;
-            }
-            $optionExists = DB::table('activity_field_options')
-                ->where('id', $optionId)
-                ->where('activity_field_id', (int) $field->id)
-                ->exists();
-            if ($optionExists) {
-                $defaults[(int) $field->id] = $optionId;
-            }
-        }
-
-        return $defaults;
-    }
-
-    private function createFallbackFieldDefaults(int $priorityId, array $defaults): void
-    {
-        if (empty($defaults)) {
-            return;
-        }
-        $rows = [];
-        foreach ($defaults as $fieldId => $optionId) {
-            $rows[] = [
-                'priority_id' => $priorityId,
-                'activity_field_id' => (int) $fieldId,
-                'value' => (string) $optionId,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ];
-        }
-        if (!empty($rows)) {
-            DB::table('voter_activity_fields')->insert($rows);
-        }
+        return app(PriorityDistributionService::class)->distribute(
+            $fallbackActivityIds,
+            $anyFallbackActivity,
+            $strategy
+        );
     }
 }

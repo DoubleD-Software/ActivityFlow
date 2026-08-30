@@ -35,7 +35,7 @@ class ActivitiesTable
                     ->numeric()
                     ->suffix($priceSuffix)
                     ->sortable(),
-                TextColumn::make('max_voters')
+                TextColumn::make('max_participants')
                     ->sortable(),
                 TextColumn::make('info_file')
                     ->toggleable(isToggledHiddenByDefault: true),

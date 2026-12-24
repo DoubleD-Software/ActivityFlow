@@ -17,20 +17,28 @@ created in the organizer's browser and stays there, along with the file it is ex
 
 ### Voting
 
-Scanning the QR code logs in directly. Activities can ask extra questions that change the price.
+Scanning the QR code logs in directly. Students browse the activities, pick their priorities, answer extra questions that
+can change the price, and accept the terms. The payment details appear once they are due.
 
-| Activities | Priorities | Questions | Terms | Payment |
-|:-:|:-:|:-:|:-:|:-:|
-| ![Activities](docs/screenshots/voter-activities.png) | ![Priorities](docs/screenshots/voter-priorities.png) | ![Questions](docs/screenshots/voter-questions.png) | ![Terms](docs/screenshots/voter-terms.png) | ![Payment](docs/screenshots/voter-payment.png) |
+<p align="center">
+  <img src="docs/screenshots/voter-activities.png" width="155" alt="Activities">
+  <img src="docs/screenshots/voter-priorities.png" width="155" alt="Priorities">
+  <img src="docs/screenshots/voter-questions.png" width="155" alt="Questions">
+  <img src="docs/screenshots/voter-terms.png" width="155" alt="Terms">
+  <img src="docs/screenshots/voter-payment.png" width="155" alt="Payment">
+</p>
 
 ### Letters
 
 Letters are [Typst](https://typst.app) templates that are filled in and rendered to PDF in the browser, one file per class.
 They can contain a login QR code, a SEPA payment QR code and a barcode of the student's code.
 
-| Phase 1, with one price for everyone | Phase 2, with a price per activity |
-|:-:|:-:|
-| ![Phase 1 letter](docs/screenshots/letter-phase-1.png) | ![Phase 2 letter](docs/screenshots/letter-phase-2.png) |
+<p align="center">
+  <img src="docs/screenshots/letter-phase-1.png" width="390" alt="Phase 1 letter">
+  <img src="docs/screenshots/letter-phase-2.png" width="390" alt="Phase 2 letter">
+</p>
+
+The phase 1 letter is shown with one price for everyone, the phase 2 letter with a price per activity and a consent form.
 
 Start from [phase_1.typ](examples/phase_1.typ) and [phase_2.typ](examples/phase_2.typ) and paste them into Settings > Content.
 
@@ -43,10 +51,15 @@ Anyone left over, including students who did not vote, goes to a fallback activi
 
 ### Payments and consent forms
 
-| Bank import | Consent scanner |
-|:-:|:-:|
-| ![Bank import](docs/screenshots/bank-import.png) | ![Consent scanner](docs/screenshots/consent-scanner.png) |
-| Finds codes, amounts and dates in a semicolon separated CSV export, including payments for several students at once. Wrong amounts and duplicates are listed. | Scan the barcode on a returned form with any USB scanner to check it off and see the activity to sort it into. |
+**Bank import** finds codes, amounts and dates in a semicolon separated CSV export, including payments for several
+students at once. Wrong amounts and duplicates are listed.
+
+**Consent scanner** checks off returned forms by their barcode with any USB scanner and shows the activity to sort them into.
+
+<p align="center">
+  <img src="docs/screenshots/bank-import.png" width="390" alt="Bank import">
+  <img src="docs/screenshots/consent-scanner.png" width="390" alt="Consent scanner">
+</p>
 
 ### Also included
 

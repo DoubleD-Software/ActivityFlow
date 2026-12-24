@@ -1,59 +1,104 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+<h1><img src="public/favicon.svg" width="30" alt=""> ActivityFlow</h1>
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Lets students vote for school activities, assigns them fairly, and keeps track of payments and consent forms.
 
-## About Laravel
+**The server never learns any names.** Students log in with a random code. The list that links codes to names is
+created in the organizer's browser and stays there, along with the file it is exported to.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+![Dashboard](docs/screenshots/dashboard.png)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## How it works
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+1. **Import.** The organizer opens a spreadsheet of names and classes. The browser generates the codes and sends only those to the server.
+2. **Phase 1.** Every student gets a printed letter with a login QR code and ranks their favourite activities.
+3. **Distribution.** One click assigns everyone, respecting priorities and activity limits.
+4. **Phase 2.** A second letter shows the assigned activity, the price and a consent form to sign and return.
+5. **Tracking.** Bank statements and returned forms are matched by code.
 
-## Learning Laravel
+### Voting
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+Scanning the QR code logs in directly. Activities can ask extra questions that change the price.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+| Activities | Priorities | Questions | Terms | Payment |
+|:-:|:-:|:-:|:-:|:-:|
+| ![Activities](docs/screenshots/voter-activities.png) | ![Priorities](docs/screenshots/voter-priorities.png) | ![Questions](docs/screenshots/voter-questions.png) | ![Terms](docs/screenshots/voter-terms.png) | ![Payment](docs/screenshots/voter-payment.png) |
 
-## Laravel Sponsors
+### Letters
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+Letters are [Typst](https://typst.app) templates that are filled in and rendered to PDF in the browser, one file per class.
+They can contain a login QR code, a SEPA payment QR code and a barcode of the student's code.
 
-### Premium Partners
+| Phase 1, with one price for everyone | Phase 2, with a price per activity |
+|:-:|:-:|
+| ![Phase 1 letter](docs/screenshots/letter-phase-1.png) | ![Phase 2 letter](docs/screenshots/letter-phase-2.png) |
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+Start from [phase_1.typ](examples/phase_1.typ) and [phase_2.typ](examples/phase_2.typ) and paste them into Settings > Content.
 
-## Contributing
+### Distribution
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Either balanced matching, which optimizes the priorities of all voters together, or randomized first come, first served.
+Anyone left over, including students who did not vote, goes to a fallback activity with free places.
 
-## Code of Conduct
+![Distribution](docs/screenshots/distribution.png)
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### Payments and consent forms
 
-## Security Vulnerabilities
+| Bank import | Consent scanner |
+|:-:|:-:|
+| ![Bank import](docs/screenshots/bank-import.png) | ![Consent scanner](docs/screenshots/consent-scanner.png) |
+| Finds codes, amounts and dates in a semicolon separated CSV export, including payments for several students at once. Wrong amounts and duplicates are listed. | Scan the barcode on a returned form with any USB scanner to check it off and see the activity to sort it into. |
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### Also included
+
+- Excel exports per class and per activity
+- German and English, with every text editable
+- Configurable number of priorities, code format, currency suffix and privacy policy
+- Hourly database backups, optionally encrypted and copied to S3
+
+## Running it
+
+```sh
+docker compose up -d --build
+docker compose logs app | grep "Generated login"
+```
+
+Voting is at <http://localhost:8080>, the admin panel at <http://localhost:8080/admin>. All data lives in the `data` volume.
+Building takes about 2 GB of memory. The running containers are limited to 768 MB and use 100 to 160 MB.
+
+Optional settings go into a `.env` file next to `compose.yaml`:
+
+| Variable | Purpose |
+|---|---|
+| `APP_URL` | Public address, used in the login QR codes. Default `http://localhost:8080` |
+| `PORT` | Port on the host. Default `8080` |
+| `ADMIN_PASSWORD` | Password for the `admin` user, applied on every start |
+| `TRUSTED_PROXIES` | Address of your reverse proxy, needed for HTTPS |
+| `BACKUP_ARCHIVE_PASSWORD` | Encrypts the backups |
+
+S3 options are listed in [compose.yaml](compose.yaml). Change a password with
+`docker compose exec app php artisan admin:password`.
+
+### Demo data
+
+On an empty installation, this creates the fictional event from the screenshots, midway through phase 1:
+
+```sh
+docker compose exec app php artisan db:seed --class=DemoSeeder --force
+```
+
+Log in as a voter with `EJS343`. For the admin side, load [demo_mappings.csv](examples/demo_mappings.csv) under
+Upload > Load mappings.
+
+## Status
+
+Built for a school event and not actively developed. Known gaps:
+
+- Only select questions are shown to voters. The other field types exist in the admin panel but do nothing yet.
+- Logins are limited to 10 per minute across all voters, so a whole class cannot log in at the same moment.
+- Codes are pseudonyms: whoever has the mapping file can see how each student voted. Keep it safe.
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+[MIT](LICENSE). The bundled Inter font is licensed under the [SIL Open Font License](https://openfontlicense.org).
+
+Built with Laravel, Filament, Livewire and Typst.

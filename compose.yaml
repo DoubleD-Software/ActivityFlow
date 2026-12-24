@@ -1,0 +1,45 @@
+x-app: &app
+  image: activityflow
+  restart: unless-stopped
+  environment:
+    # Public address. Printed into the login QR codes, https:// also forces secure links.
+    APP_URL: ${APP_URL:-http://localhost:8080}
+    # Everything below is optional and read from .env or the shell if set.
+    # APP_KEY is generated once and kept in the volume.
+    APP_KEY:
+    # Sets the password of the "admin" user on every start.
+    ADMIN_PASSWORD:
+    # Address of your reverse proxy, or * if the port is only reachable through it.
+    TRUSTED_PROXIES:
+    BACKUP_ARCHIVE_PASSWORD:
+    S3_BACKUP:
+    AWS_ACCESS_KEY_ID:
+    AWS_SECRET_ACCESS_KEY:
+    AWS_DEFAULT_REGION:
+    AWS_BUCKET:
+    AWS_ENDPOINT:
+    AWS_USE_PATH_STYLE_ENDPOINT:
+  volumes:
+    - data:/app/storage
+
+services:
+  app:
+    <<: *app
+    build: .
+    ports:
+      - "${PORT:-8080}:8080"
+    mem_limit: 512m
+
+  # Runs the hourly database backup
+  scheduler:
+    <<: *app
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    mem_limit: 256m
+
+volumes:
+  data:

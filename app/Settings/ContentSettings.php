@@ -10,7 +10,7 @@ class ContentSettings extends Settings
     public string $phase_1_generator;
     public string $phase_2_generator;
     public string $privacy_policy_markdown;
-    public string $info_file;
+    public ?string $info_file = null;
 
     public static function group(): string
     {

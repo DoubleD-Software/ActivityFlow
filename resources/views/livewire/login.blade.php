@@ -10,7 +10,7 @@ use function Livewire\Volt\mount;
 use function Livewire\Volt\rules;
 use function Livewire\Volt\state;
 
-const GLOBAL_LOGIN_LIMITER = 'login-global';
+defined('GLOBAL_LOGIN_LIMITER') || define('GLOBAL_LOGIN_LIMITER', 'login-global');
 
 rules(['code' => 'required|string'])
     ->messages([
